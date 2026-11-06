@@ -57,15 +57,20 @@ android {
 }
 
 dependencies {
+    // Compose platform/BOM provides the material3 symbol set and the
+    // compose-runtime/compiler wiring. material3-android:1.4.0 is the
+    // concrete artifact that resolves for Android, so add it as an
+    // implementation (not just a platform) to guarantee the
+    // androidx.compose.material3 package is present for MaterialTheme,
+    // Scaffold, Text, etc.
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.graphics)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
-    
+
     // Lifecycle ViewModel Compose
     implementation(libs.androidx.lifecycle.viewmodel.compose)
 
@@ -74,6 +79,14 @@ dependencies {
 
     // Image loading
     implementation(libs.coil.compose)
+
+    // Concrete material3 artifact (resolves; material3 alias does 404).
+    implementation(libs.androidx.compose.material3)
+
+    // Align kotlin-stdlib to the compose-compiler version (2.2.21) so
+    // the NEW ComposableLambda ABI is produced for JcricketTheme
+    // instead of the legacy Function2 ABI that crashes at launch.
+    implementation(libs.kotlinStdlib)
 
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
