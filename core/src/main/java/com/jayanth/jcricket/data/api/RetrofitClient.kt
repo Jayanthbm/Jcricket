@@ -31,4 +31,15 @@ object RetrofitClient {
             .build()
             .create(JcricketApiService::class.java)
     }
+
+    /** v2 surface; same host, client and timeouts as v1, separate interface so v1 stays untouched. */
+    val v2Api: JcricketV2ApiService by lazy {
+        val contentType = "application/json".toMediaType()
+        Retrofit.Builder()
+            .baseUrl(BASE_URL)
+            .client(okHttpClient)
+            .addConverterFactory(json.asConverterFactory(contentType))
+            .build()
+            .create(JcricketV2ApiService::class.java)
+    }
 }
