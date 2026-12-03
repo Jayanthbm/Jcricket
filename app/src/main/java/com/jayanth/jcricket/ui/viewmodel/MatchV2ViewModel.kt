@@ -174,6 +174,8 @@ class MatchV2ViewModel : ViewModel() {
             stopCommentaryPolling()
         }
         if (match.isComplete && match.playerOfMatch.isEmpty()) scheduleAwardRead()
+        // An upcoming match has no tabs, so its squads come from one commentary read.
+        if (match.isUpcoming) ensureCommentary()
         if (_uiState.value.tab == MatchTab.Scorecard) {
             val inningsId = match.live?.inningsId
             if (inningsId != _uiState.value.scorecard.loadedInningsId) ensureScorecard()

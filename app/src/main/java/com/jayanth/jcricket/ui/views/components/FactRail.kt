@@ -55,7 +55,8 @@ fun FactRail(
                     text = fact.label.uppercase(),
                     style = OverlineLabel,
                     color = NightTextTertiary,
-                    maxLines = 1,
+                    // "PARTNERSHIP" wraps inside a third of the rail instead of becoming "PARTNE…".
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 ScoreText(

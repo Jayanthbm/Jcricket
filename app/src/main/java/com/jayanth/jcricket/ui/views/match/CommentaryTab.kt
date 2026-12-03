@@ -120,12 +120,11 @@ private fun BallRow(entry: CommentaryEntry) {
             maxLines = 1,
         )
         Column(modifier = Modifier.weight(1f)) {
+            // Commentary is prose: let it wrap fully instead of cutting the delivery description.
             Text(
                 text = entry.text.orEmpty(),
                 style = BodyMuted,
                 color = NightTextPrimary,
-                maxLines = 4,
-                overflow = TextOverflow.Ellipsis,
             )
         }
         entry.outcome?.takeIf { entry.isWicket || entry.isBoundary }?.let {

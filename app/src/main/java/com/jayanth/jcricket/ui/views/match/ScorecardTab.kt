@@ -185,7 +185,7 @@ fun ScorecardTab(
                                     },
                                     style = ScoreNumeralSmall,
                                     color = NightTextSecondary,
-                                    maxLines = 1,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
@@ -315,7 +315,8 @@ private fun BattingLine(row: BattingRow) {
                         ?: if (row.didNotBat) stringResource(R.string.scorecard_dnb_row) else "",
                     style = ScoreNumeralSmall,
                     color = NightTextTertiary,
-                    maxLines = 1,
+                    // Test and substituted dismissals run past one line.
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

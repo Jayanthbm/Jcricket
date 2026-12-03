@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -208,7 +209,7 @@ private fun BatterRow(batsman: Batsman) {
                 text = batsman.name.orEmpty(),
                 style = BodyMuted.copy(fontSize = 14.sp),
                 color = NightTextPrimary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
@@ -240,7 +241,7 @@ private fun BowlerRow(bowler: Bowler) {
                 text = bowler.name.orEmpty(),
                 style = BodyMuted.copy(fontSize = 14.sp),
                 color = NightTextPrimary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
@@ -327,7 +328,7 @@ private fun AwardCard(player: PlayerAward) {
                         text = player.name.orEmpty(),
                         style = BodyMuted.copy(fontSize = 15.sp),
                         color = NightTextPrimary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
@@ -372,8 +373,9 @@ private fun MatchInfo(match: MatchV2) {
                         text = it,
                         style = ScoreNumeralSmall,
                         color = NightTextSecondary,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
                         modifier = Modifier.padding(start = 12.dp),
                     )
                 }

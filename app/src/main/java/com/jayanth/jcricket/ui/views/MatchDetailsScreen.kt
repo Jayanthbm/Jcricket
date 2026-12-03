@@ -129,12 +129,21 @@ fun MatchDetailsScreen(
             }
 
             else -> {
-                MatchHero(match = match, modifier = Modifier.padding(top = 4.dp))
+                MatchHero(
+                    match = match,
+                    modifier = Modifier.padding(top = 4.dp),
+                    squadLines = state.commentary.commentary?.entries
+                        ?.filter { it.type == "INFO" && !it.text.isNullOrBlank() && it.text != "Squads:" }
+                        ?.mapNotNull { it.text }
+                        .orEmpty(),
+                )
 
                 val tabs = availableTabs(match)
                 if (tabs.size > 1) {
                     TabBar(tabs = tabs, selected = state.tab, onSelect = viewModel::selectTab)
                 }
+
+                // Upcoming matches have no tab content: their info is inside the hero card.
 
                 state.error?.let { message ->
                     InlineError(
@@ -143,6 +152,8 @@ fun MatchDetailsScreen(
                         modifier = Modifier.padding(vertical = 4.dp),
                     )
                 }
+
+                if (match.isUpcoming) return@Column
 
                 Box(modifier = Modifier.weight(1f)) {
                     when (state.tab) {
@@ -189,7 +200,7 @@ private fun DetailHeader(match: MatchV2?, onBack: () -> Unit) {
                 color = NightTextPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(

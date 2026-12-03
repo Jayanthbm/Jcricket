@@ -210,7 +210,8 @@ fun MatchRow(
                 text = it,
                 style = OverlineLabel,
                 color = NightTextTertiary,
-                maxLines = 1,
+                // Verdicts are two lines in the longest real case (tie + super over).
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

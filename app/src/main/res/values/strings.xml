@@ -33,6 +33,7 @@
     <string name="live_award">PLAYER OF THE MATCH</string>
     <string name="live_toss">Toss</string>
     <string name="live_venue">Venue</string>
+    <string name="upcoming_squads">Squads</string>
     <string name="live_overs">%1$s ov</string>
     <string name="live_target">TARGET</string>
     <string name="live_need">Need %1$d</string>

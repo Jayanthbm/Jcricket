@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,15 +28,26 @@ fun ScoreText(
     modifier: Modifier = Modifier,
     style: TextStyle = ScoreCard,
     color: Color = NightTextPrimary,
+    maxLines: Int = 1,
 ) {
     Text(
         text = text ?: "—",
         style = style,
         color = color,
-        maxLines = 1,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
+        modifier = modifier.semantics { contentDescription = spokenScore(text) },
     )
+}
+
+/** TalkBack reads "154/5 (20)" as "154 for 5, 20 overs" instead of a slash and brackets. */
+internal fun spokenScore(text: String?): String {
+    if (text.isNullOrBlank()) return ""
+    return text
+        .replace("/", " for ")
+        .replace(Regex("\\s*\\(([0-9.]+)\\)"), ", $1 overs")
+        .replace(Regex("\\s+"), " ")
+        .trim()
 }
 
 @Preview(backgroundColor = 0xFF070C16, showBackground = true)

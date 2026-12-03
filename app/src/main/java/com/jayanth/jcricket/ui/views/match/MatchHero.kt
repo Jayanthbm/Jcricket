@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -39,9 +40,9 @@ import com.jayanth.jcricket.ui.theme.NightTextTertiary
 import com.jayanth.jcricket.ui.theme.OverlineLabel
 import com.jayanth.jcricket.ui.theme.ScoreCard
 import com.jayanth.jcricket.ui.theme.ScoreNumeral
+import com.jayanth.jcricket.ui.theme.ScoreNumeralSmall
 import com.jayanth.jcricket.ui.views.components.FormatPill
 import com.jayanth.jcricket.ui.views.components.ScoreText
-import com.jayanth.jcricket.ui.views.components.StatePill
 import com.jayanth.jcricket.ui.views.components.TeamMark
 import java.util.Locale
 
@@ -53,6 +54,8 @@ import java.util.Locale
 fun MatchHero(
     match: MatchV2,
     modifier: Modifier = Modifier,
+    /** INFO entries from `/commentary`; only an upcoming match has something to show here. */
+    squadLines: List<String> = emptyList(),
 ) {
     val live = match.live
 
@@ -72,10 +75,11 @@ fun MatchHero(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            StatePill(state = match.state, label = match.stateLabel)
+            // State is shown once, in the header above the card.
             FormatPill(format = match.format, label = match.formatLabel)
+            // The series is already the header; repeating it here only squeezed it into an ellipsis.
             Text(
-                text = listOfNotNull(match.series?.name, match.matchDesc).joinToString("  ·  "),
+                text = match.matchDesc ?: match.series?.name.orEmpty(),
                 style = OverlineLabel,
                 color = NightTextTertiary,
                 maxLines = 1,
@@ -103,6 +107,48 @@ fun MatchHero(
         live?.target?.let { TargetBanner(it) }
         match.winProbability?.let { WinProbabilityBar(it) }
         live?.test?.let { TestStrip(it) }
+
+        // No tabs before the first ball, so the match info lives in this card.
+        if (match.isUpcoming) {
+            match.venue?.short?.takeIf { it.isNotBlank() }?.let { venue ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.live_venue),
+                        style = OverlineLabel,
+                        color = NightTextTertiary,
+                    )
+                    Text(
+                        text = venue,
+                        style = ScoreNumeralSmall,
+                        color = NightTextSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.padding(start = 12.dp),
+                    )
+                }
+            }
+
+            if (squadLines.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = stringResource(R.string.upcoming_squads),
+                        style = OverlineLabel,
+                        color = NightTextTertiary,
+                    )
+                    squadLines.forEach { line ->
+                        Text(
+                            text = line,
+                            style = BodyMuted.copy(fontSize = 12.sp),
+                            color = NightTextSecondary,
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -128,6 +174,8 @@ private fun TeamLine(team: TeamCard, emphasise: Boolean) {
                 text = team.innings.takeIf { it.size > 1 }?.let { team.score } ?: teamDisplay(team),
                 style = ScoreCard,
                 color = if (emphasise) NightSignal else NightTextPrimary,
+                // A Test aggregate ("287/10 & 277/10") needs a second line rather than an ellipsis.
+                maxLines = 2,
             )
         }
     }
