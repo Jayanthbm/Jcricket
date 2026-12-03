@@ -47,6 +47,7 @@ import com.jayanth.jcricket.ui.theme.OverlineLabel
 import com.jayanth.jcricket.ui.theme.ScoreNumeralSmall
 import com.jayanth.jcricket.ui.viewmodel.MatchTab
 import com.jayanth.jcricket.ui.viewmodel.MatchV2ViewModel
+import com.jayanth.jcricket.ui.viewmodel.availableTabs
 import com.jayanth.jcricket.ui.views.components.InlineError
 import com.jayanth.jcricket.ui.views.components.SkeletonCard
 import com.jayanth.jcricket.ui.views.components.StatePill
@@ -130,7 +131,10 @@ fun MatchDetailsScreen(
             else -> {
                 MatchHero(match = match, modifier = Modifier.padding(top = 4.dp))
 
-                TabBar(selected = state.tab, onSelect = viewModel::selectTab)
+                val tabs = availableTabs(match)
+                if (tabs.size > 1) {
+                    TabBar(tabs = tabs, selected = state.tab, onSelect = viewModel::selectTab)
+                }
 
                 state.error?.let { message ->
                     InlineError(
@@ -226,6 +230,7 @@ private fun BackButton(onBack: () -> Unit) {
 
 @Composable
 private fun TabBar(
+    tabs: List<MatchTab>,
     selected: MatchTab,
     onSelect: (MatchTab) -> Unit,
 ) {
@@ -235,7 +240,7 @@ private fun TabBar(
             .padding(horizontal = 12.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        MatchTab.entries.forEach { tab ->
+        tabs.forEach { tab ->
             val isSelected = tab == selected
             Column(
                 modifier = Modifier

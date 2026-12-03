@@ -122,11 +122,14 @@ private fun TeamLine(team: TeamCard, emphasise: Boolean) {
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        ScoreText(
-            text = team.innings.takeIf { it.size > 1 }?.let { team.score } ?: teamDisplay(team),
-            style = ScoreCard,
-            color = if (emphasise) NightSignal else NightTextPrimary,
-        )
+        // A match that has not started has no innings; skip the score instead of printing a dash.
+        if (team.innings.isNotEmpty() || team.score != null) {
+            ScoreText(
+                text = team.innings.takeIf { it.size > 1 }?.let { team.score } ?: teamDisplay(team),
+                style = ScoreCard,
+                color = if (emphasise) NightSignal else NightTextPrimary,
+            )
+        }
     }
 }
 

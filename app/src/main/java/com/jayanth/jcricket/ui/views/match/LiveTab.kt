@@ -78,7 +78,8 @@ fun LiveTab(
                 }
                 item(key = "info") { MatchInfo(match) }
             } else {
-                item(key = "no-live") { NoLiveBlock(match) }
+                // The hero already carries the start time for an upcoming match.
+                if (!match.isUpcoming) item(key = "no-live") { NoLiveBlock(match) }
                 item(key = "info") { MatchInfo(match) }
             }
             return@LazyColumn

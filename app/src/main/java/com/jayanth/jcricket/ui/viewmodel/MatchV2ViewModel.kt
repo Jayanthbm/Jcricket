@@ -24,6 +24,17 @@ enum class MatchTab(@StringRes val labelRes: Int) {
     Commentary(R.string.match_tab_commentary),
 }
 
+/**
+ * Tabs that make sense for a match state: a match that has not started has no scorecard, and a
+ * finished match has no commentary feed. One tab means no tab bar at all.
+ */
+fun availableTabs(match: MatchV2?): List<MatchTab> = when {
+    match == null -> listOf(MatchTab.Live)
+    match.isUpcoming -> listOf(MatchTab.Live)
+    match.isComplete -> listOf(MatchTab.Live, MatchTab.Scorecard)
+    else -> MatchTab.entries.toList()
+}
+
 data class ScorecardUiState(
     val loading: Boolean = false,
     val innings: List<InningsCard> = emptyList(),
@@ -105,7 +116,10 @@ class MatchV2ViewModel : ViewModel() {
         visible = isVisible
         if (isVisible) {
             startLivePolling()
-            if (_uiState.value.tab == MatchTab.Commentary) startCommentaryPolling()
+            val tab = _uiState.value.tab
+            if (tab == MatchTab.Commentary && tab in availableTabs(_uiState.value.match)) {
+                startCommentaryPolling()
+            }
         } else {
             cancelJobs()
         }
@@ -126,6 +140,7 @@ class MatchV2ViewModel : ViewModel() {
     }
 
     fun selectTab(tab: MatchTab) {
+        if (tab !in availableTabs(_uiState.value.match)) return
         if (_uiState.value.tab == tab) return
         _uiState.update { it.copy(tab = tab) }
         when (tab) {
@@ -153,6 +168,11 @@ class MatchV2ViewModel : ViewModel() {
     // ---------------------------------------------------------------------------------------
 
     private fun onMatchUpdated(match: MatchV2) {
+        // A live match can finish while commentary is open; fall back to a tab that still exists.
+        if (_uiState.value.tab !in availableTabs(match)) {
+            _uiState.update { it.copy(tab = MatchTab.Live) }
+            stopCommentaryPolling()
+        }
         if (match.isComplete && match.playerOfMatch.isEmpty()) scheduleAwardRead()
         if (_uiState.value.tab == MatchTab.Scorecard) {
             val inningsId = match.live?.inningsId
