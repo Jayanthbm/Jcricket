@@ -15,9 +15,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jayanth.jcricket.R
 import com.jayanth.jcricket.data.model.v2.MatchV2
 import com.jayanth.jcricket.data.model.v2.Target
 import com.jayanth.jcricket.data.model.v2.TeamCard
@@ -139,18 +141,15 @@ private fun TargetBanner(target: Target) {
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text("TARGET", style = OverlineLabel, color = NightTextTertiary)
+            Text(stringResource(R.string.live_target), style = OverlineLabel, color = NightTextTertiary)
             target.runs?.let {
                 Text("$it", style = ScoreCard.copy(fontSize = 18.sp), color = NightSignal)
             }
         }
-        val need = buildString {
-            target.runsNeeded?.let { append("Need $it") }
-            target.ballsRemaining?.let {
-                if (isNotEmpty()) append(" from ") else append("From ")
-                append("$it balls")
-            }
-        }
+        val need = listOfNotNull(
+            target.runsNeeded?.let { stringResource(R.string.live_need, it) },
+            target.ballsRemaining?.let { stringResource(R.string.live_from_balls, it) },
+        ).joinToString(" ")
         if (need.isNotBlank()) {
             Text(
                 text = need,
@@ -161,7 +160,7 @@ private fun TargetBanner(target: Target) {
         }
         target.requiredRunRate?.let {
             Column(horizontalAlignment = Alignment.End) {
-                Text("RRR", style = OverlineLabel, color = NightTextTertiary)
+                Text(stringResource(R.string.live_rrr), style = OverlineLabel, color = NightTextTertiary)
                 Text(
                     text = String.format(Locale.US, "%.2f", it),
                     style = ScoreNumeral,
@@ -227,11 +226,11 @@ private fun TestStrip(test: TestContext) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        test.day?.let { Fact("DAY", "$it") }
-        test.inningsNumber?.let { Fact("INN", "$it") }
-        test.leadRuns?.let { Fact("LEAD", "$it") }
-        test.trailRuns?.let { Fact("TRAIL", "$it") }
-        test.target?.let { Fact("TARGET", "$it") }
+        test.day?.let { Fact(stringResource(R.string.test_day), "$it") }
+        test.inningsNumber?.let { Fact(stringResource(R.string.test_innings), "$it") }
+        test.leadRuns?.let { Fact(stringResource(R.string.test_lead), "$it") }
+        test.trailRuns?.let { Fact(stringResource(R.string.test_trail), "$it") }
+        test.target?.let { Fact(stringResource(R.string.test_target), "$it") }
     }
 }
 

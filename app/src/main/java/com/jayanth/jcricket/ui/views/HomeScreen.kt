@@ -30,12 +30,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.findViewTreeLifecycleOwner
+import com.jayanth.jcricket.R
 import com.jayanth.jcricket.data.model.v2.MatchV2
 import com.jayanth.jcricket.ui.theme.NightCanvas
 import com.jayanth.jcricket.ui.theme.NightHairline
@@ -65,6 +67,9 @@ fun HomeScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val lifecycleOwner = LocalView.current.findViewTreeLifecycleOwner()
+    val liveSection = stringResource(R.string.home_filter_live)
+    val upcomingSection = stringResource(R.string.home_filter_upcoming)
+    val resultsSection = stringResource(R.string.home_filter_results)
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -103,7 +108,7 @@ fun HomeScreen(
             ) {
                 HomeFilter.entries.forEach { filter ->
                     FilterChip(
-                        label = filter.label,
+                        label = stringResource(filter.labelRes),
                         selected = state.filter == filter,
                         onClick = { viewModel.selectFilter(filter) },
                     )
@@ -147,13 +152,13 @@ fun HomeScreen(
                         }
                     }
                     live.drop(1).takeIf { it.isNotEmpty() }?.let {
-                        matchSection("Live", it, onMatchClick)
+                        matchSection(liveSection, it, onMatchClick)
                     }
                     state.matches.filter { it.isUpcoming }.takeIf { it.isNotEmpty() }?.let {
-                        matchSection("Upcoming", it, onMatchClick)
+                        matchSection(upcomingSection, it, onMatchClick)
                     }
                     state.matches.filter { it.isComplete }.takeIf { it.isNotEmpty() }?.let {
-                        matchSection("Results", it, onMatchClick)
+                        matchSection(resultsSection, it, onMatchClick)
                     }
 
                     if (state.matches.isEmpty() && state.error == null) {
@@ -172,9 +177,9 @@ private fun HomeHeader(
     onRefresh: () -> Unit,
 ) {
     val subtitle = buildList {
-        if (liveCount > 0) add("$liveCount live")
-        updatedAt?.let { add("Updated $it") }
-    }.joinToString("   ·   ").ifBlank { "Fetching matches…" }
+        if (liveCount > 0) add(stringResource(R.string.home_live_count, liveCount))
+        updatedAt?.let { add(stringResource(R.string.home_updated, it)) }
+    }.joinToString("   ·   ").ifBlank { stringResource(R.string.home_fetching) }
 
     Row(
         modifier = Modifier
@@ -184,7 +189,7 @@ private fun HomeHeader(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "Jcricket",
+                text = stringResource(R.string.app_name),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
                 color = NightSignal,
@@ -199,7 +204,7 @@ private fun HomeHeader(
         }
         TextButton(onClick = onRefresh) {
             Text(
-                text = "Refresh",
+                text = stringResource(R.string.home_refresh),
                 style = ScoreNumeralSmall,
                 color = NightTextSecondary,
             )
@@ -246,13 +251,20 @@ private fun EmptyFeed(filter: HomeFilter) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            text = if (filter == HomeFilter.All) "No matches right now" else "No ${filter.label.lowercase()} matches",
+            text = if (filter == HomeFilter.All) {
+                stringResource(R.string.home_empty_all)
+            } else {
+                stringResource(
+                    R.string.home_empty_filter,
+                    stringResource(filter.labelRes).lowercase(),
+                )
+            },
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             color = NightTextSecondary,
         )
         Text(
-            text = "Pull down to check again.",
+            text = stringResource(R.string.home_empty_hint),
             style = OverlineLabel,
             color = NightTextTertiary,
         )

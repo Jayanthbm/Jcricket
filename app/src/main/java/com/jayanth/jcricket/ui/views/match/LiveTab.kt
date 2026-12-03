@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.jayanth.jcricket.data.model.v2.Batsman
 import com.jayanth.jcricket.data.model.v2.Bowler
 import coil.compose.AsyncImage
+import com.jayanth.jcricket.R
 import com.jayanth.jcricket.data.model.v2.MatchV2
 import com.jayanth.jcricket.data.model.v2.PlayerAward
 import com.jayanth.jcricket.ui.theme.BodyMuted
@@ -60,6 +62,8 @@ fun LiveTab(
     modifier: Modifier = Modifier,
 ) {
     val live = match.live
+    val partnershipLabel = stringResource(R.string.live_partnership)
+    val lastWicketLabel = stringResource(R.string.live_last_wicket)
 
     LazyColumn(
         state = listState,
@@ -86,22 +90,19 @@ fun LiveTab(
 
         val batsmen = listOfNotNull(live.batsmen?.striker, live.batsmen?.nonStriker)
         if (batsmen.isNotEmpty()) {
-            item(key = "bat-title") { TabTitle("At the crease") }
+            item(key = "bat-title") { TabTitle(stringResource(R.string.live_at_crease)) }
             items(batsmen, key = { "bat-${it.id ?: it.name}" }) { BatterRow(it) }
         }
 
         val bowlers = listOfNotNull(live.bowlers?.striker, live.bowlers?.nonStriker)
         if (bowlers.isNotEmpty()) {
-            item(key = "bowl-title") { TabTitle("Bowling") }
+            item(key = "bowl-title") { TabTitle(stringResource(R.string.live_bowling)) }
             items(bowlers, key = { "bowl-${it.id ?: it.name}" }) { BowlerRow(it) }
         }
 
         val facts = buildList {
-            live.partnership?.display?.let { add("Partnership" to it) }
-            live.lastWicket?.let { wicket ->
-                val value = listOfNotNull(wicket.batter, wicket.score).joinToString("  ")
-                if (value.isNotBlank()) add("Last wicket" to value)
-            }
+            live.partnership?.display?.let { add(partnershipLabel to it) }
+            live.lastWicket?.score?.let { add(lastWicketLabel to it) }
         }
         if (facts.isNotEmpty()) {
             item(key = "facts") {
@@ -163,7 +164,7 @@ private fun RecentBalls(balls: List<String>) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("THIS OVER", style = OverlineLabel, color = NightTextTertiary)
+        Text(stringResource(R.string.live_this_over), style = OverlineLabel, color = NightTextTertiary)
         balls.forEach { ball ->
             val accent = ballAccent(ball)
             Box(
@@ -243,7 +244,11 @@ private fun BowlerRow(bowler: Bowler) {
                 modifier = Modifier.weight(1f),
             )
             bowler.overs?.let {
-                Text("$it ov", style = ScoreNumeralSmall, color = NightTextTertiary)
+                Text(
+                    text = stringResource(R.string.live_overs, it),
+                    style = ScoreNumeralSmall,
+                    color = NightTextTertiary,
+                )
             }
             Text(
                 text = "${bowler.runs ?: 0}/${bowler.wickets ?: 0}",
@@ -266,7 +271,11 @@ private fun NoLiveBlock(match: MatchV2) {
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                text = if (match.isUpcoming) "Not started" else "No live data",
+                text = if (match.isUpcoming) {
+                    stringResource(R.string.live_not_started)
+                } else {
+                    stringResource(R.string.live_no_data)
+                },
                 style = OverlineLabel,
                 color = NightTextTertiary,
             )
@@ -290,7 +299,7 @@ private fun AwardCard(player: PlayerAward) {
     }
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("PLAYER OF THE MATCH", style = OverlineLabel, color = NightSignal)
+            Text(stringResource(R.string.live_award), style = OverlineLabel, color = NightSignal)
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -343,7 +352,7 @@ private fun MatchInfo(match: MatchV2) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Toss", style = OverlineLabel, color = NightTextTertiary)
+                    Text(stringResource(R.string.live_toss), style = OverlineLabel, color = NightTextTertiary)
                     Text(
                         text = listOfNotNull(it.winnerTeamShortName, it.decisionText)
                             .joinToString("  ·  "),
@@ -357,7 +366,7 @@ private fun MatchInfo(match: MatchV2) {
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    Text("Venue", style = OverlineLabel, color = NightTextTertiary)
+                    Text(stringResource(R.string.live_venue), style = OverlineLabel, color = NightTextTertiary)
                     Text(
                         text = it,
                         style = ScoreNumeralSmall,

@@ -1,7 +1,9 @@
 package com.jayanth.jcricket.ui.viewmodel
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jayanth.jcricket.R
 import com.jayanth.jcricket.data.model.v2.ApiFailure
 import com.jayanth.jcricket.data.model.v2.Commentary
 import com.jayanth.jcricket.data.model.v2.InningsCard
@@ -16,10 +18,10 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-enum class MatchTab(val label: String) {
-    Live("Live"),
-    Scorecard("Scorecard"),
-    Commentary("Commentary"),
+enum class MatchTab(@StringRes val labelRes: Int) {
+    Live(R.string.match_tab_live),
+    Scorecard(R.string.match_tab_scorecard),
+    Commentary(R.string.match_tab_commentary),
 }
 
 data class ScorecardUiState(

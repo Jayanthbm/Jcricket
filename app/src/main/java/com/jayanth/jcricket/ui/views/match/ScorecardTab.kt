@@ -23,9 +23,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.jayanth.jcricket.R
 import com.jayanth.jcricket.data.model.v2.BattingRow
 import com.jayanth.jcricket.data.model.v2.BowlingRow
 import com.jayanth.jcricket.data.model.v2.InningsCard
@@ -80,12 +82,12 @@ fun ScorecardTab(
                 InlineError(message = error, onRetry = onRetry)
             } else {
                 Text(
-                    text = "Scorecard not available yet",
+                    text = stringResource(R.string.scorecard_unavailable),
                     style = BodyMuted.copy(fontSize = 14.sp),
                     color = NightTextSecondary,
                 )
                 Text(
-                    text = "It appears once the first innings is under way.",
+                    text = stringResource(R.string.scorecard_unavailable_hint),
                     style = OverlineLabel,
                     color = NightTextTertiary,
                 )
@@ -110,7 +112,7 @@ fun ScorecardTab(
 
             item(key = "batting-title") {
                 Column {
-                    TabTitle("Batting")
+                    TabTitle(stringResource(R.string.scorecard_batting))
                     selected.score?.display?.let {
                         Text(it, style = ScoreNumeral, color = NightSignal)
                     }
@@ -129,7 +131,11 @@ fun ScorecardTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Column {
-                                Text("Extras", style = OverlineLabel, color = NightTextTertiary)
+                                Text(
+                                    text = stringResource(R.string.scorecard_extras),
+                                    style = OverlineLabel,
+                                    color = NightTextTertiary,
+                                )
                                 extras.text?.let {
                                     Text(it, style = ScoreNumeralSmall, color = NightTextTertiary)
                                 }
@@ -145,7 +151,7 @@ fun ScorecardTab(
             }
 
             if (selected.bowling.isNotEmpty()) {
-                item(key = "bowling-title") { TabTitle("Bowling") }
+                item(key = "bowling-title") { TabTitle(stringResource(R.string.scorecard_bowling)) }
                 items(selected.bowling.size, key = { "bowl-$it" }) { index ->
                     BowlingLine(selected.bowling[index])
                 }
@@ -154,7 +160,7 @@ fun ScorecardTab(
             if (selected.fallOfWickets.isNotEmpty()) {
                 item(key = "fow") {
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        TabTitle("Fall of wickets")
+                        TabTitle(stringResource(R.string.scorecard_fall_of_wickets))
                         Text(
                             text = selected.fallOfWickets.joinToString("  ·  ") { it.display.orEmpty() },
                             style = ScoreNumeralSmall,
@@ -167,7 +173,7 @@ fun ScorecardTab(
             if (selected.partnerships.isNotEmpty()) {
                 item(key = "partnerships") {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        TabTitle("Partnerships")
+                        TabTitle(stringResource(R.string.scorecard_partnerships))
                         selected.partnerships.forEach { partnership ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -228,9 +234,10 @@ fun ScorecardTab(
             if (selected.didNotBat.isNotEmpty()) {
                 item(key = "dnb") {
                     Text(
-                        text = "Did not bat: " + selected.didNotBat.joinToString(", ") {
-                            it.name.orEmpty()
-                        },
+                        text = stringResource(
+                            R.string.scorecard_did_not_bat,
+                            selected.didNotBat.joinToString(", ") { it.name.orEmpty() },
+                        ),
                         style = ScoreNumeralSmall,
                         color = NightTextTertiary,
                     )
@@ -304,7 +311,8 @@ private fun BattingLine(row: BattingRow) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = row.dismissalText ?: if (row.didNotBat) "did not bat" else "",
+                    text = row.dismissalText
+                        ?: if (row.didNotBat) stringResource(R.string.scorecard_dnb_row) else "",
                     style = ScoreNumeralSmall,
                     color = NightTextTertiary,
                     maxLines = 1,

@@ -1,3 +1,64 @@
 <resources>
     <string name="app_name">Jcricket</string>
+
+    <!-- Home -->
+    <string name="home_refresh">Refresh</string>
+    <string name="home_filter_all">All</string>
+    <string name="home_filter_live">Live</string>
+    <string name="home_filter_upcoming">Upcoming</string>
+    <string name="home_filter_results">Results</string>
+    <string name="home_live_count">%1$d live</string>
+    <string name="home_updated">Updated %1$s</string>
+    <string name="home_fetching">Fetching matches…</string>
+    <string name="home_empty_all">No matches right now</string>
+    <string name="home_empty_filter">No %1$s matches</string>
+    <string name="home_empty_hint">Pull down to check again.</string>
+
+    <!-- Match screen -->
+    <string name="match_title_fallback">Match</string>
+    <string name="match_back">Back</string>
+    <string name="match_back_to_matches">Back to matches</string>
+    <string name="match_load_failed">Could not load this match</string>
+    <string name="match_tab_live">Live</string>
+    <string name="match_tab_scorecard">Scorecard</string>
+    <string name="match_tab_commentary">Commentary</string>
+
+    <string name="live_this_over">THIS OVER</string>
+    <string name="live_at_crease">At the crease</string>
+    <string name="live_bowling">Bowling</string>
+    <string name="live_partnership">Partnership</string>
+    <string name="live_last_wicket">Last wicket</string>
+    <string name="live_not_started">Not started</string>
+    <string name="live_no_data">No live data</string>
+    <string name="live_award">PLAYER OF THE MATCH</string>
+    <string name="live_toss">Toss</string>
+    <string name="live_venue">Venue</string>
+    <string name="live_overs">%1$s ov</string>
+    <string name="live_target">TARGET</string>
+    <string name="live_need">Need %1$d</string>
+    <string name="live_from_balls">from %1$d balls</string>
+    <string name="live_rrr">RRR</string>
+
+    <string name="test_day">DAY</string>
+    <string name="test_innings">INN</string>
+    <string name="test_lead">LEAD</string>
+    <string name="test_trail">TRAIL</string>
+    <string name="test_target">TARGET</string>
+
+    <!-- Scorecard -->
+    <string name="scorecard_batting">Batting</string>
+    <string name="scorecard_bowling">Bowling</string>
+    <string name="scorecard_extras">Extras</string>
+    <string name="scorecard_fall_of_wickets">Fall of wickets</string>
+    <string name="scorecard_partnerships">Partnerships</string>
+    <string name="scorecard_did_not_bat">Did not bat: %1$s</string>
+    <string name="scorecard_dnb_row">did not bat</string>
+    <string name="scorecard_unavailable">Scorecard not available yet</string>
+    <string name="scorecard_unavailable_hint">It appears once the first innings is under way.</string>
+
+    <!-- Commentary -->
+    <string name="commentary_empty">No commentary yet</string>
+    <string name="commentary_empty_hint">Ball-by-ball text appears once the match is under way.</string>
+
+    <string name="action_retry">RETRY</string>
 </resources>

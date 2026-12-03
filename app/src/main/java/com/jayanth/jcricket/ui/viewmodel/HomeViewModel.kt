@@ -1,7 +1,9 @@
 package com.jayanth.jcricket.ui.viewmodel
 
+import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.jayanth.jcricket.R
 import com.jayanth.jcricket.data.model.v2.ApiFailure
 import com.jayanth.jcricket.data.model.v2.MatchV2
 import com.jayanth.jcricket.data.repository.MatchV2Repository
@@ -17,11 +19,11 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 /** Home filters. [apiState] is the v2 `state` query value; `All` sends none. */
-enum class HomeFilter(val label: String, val apiState: String?) {
-    All("All", null),
-    Live("Live", "LIVE"),
-    Upcoming("Upcoming", "SCHEDULED"),
-    Results("Results", "COMPLETE"),
+enum class HomeFilter(@StringRes val labelRes: Int, val apiState: String?) {
+    All(R.string.home_filter_all, null),
+    Live(R.string.home_filter_live, "LIVE"),
+    Upcoming(R.string.home_filter_upcoming, "SCHEDULED"),
+    Results(R.string.home_filter_results, "COMPLETE"),
 }
 
 data class HomeUiState(

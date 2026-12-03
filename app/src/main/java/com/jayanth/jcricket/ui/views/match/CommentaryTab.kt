@@ -19,11 +19,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jayanth.jcricket.data.model.v2.Commentary
+import com.jayanth.jcricket.R
 import com.jayanth.jcricket.data.model.v2.CommentaryEntry
 import com.jayanth.jcricket.ui.theme.BodyMuted
 import com.jayanth.jcricket.ui.theme.NightHairline
@@ -69,12 +71,12 @@ fun CommentaryTab(
                 InlineError(message = error, onRetry = onRetry)
             } else {
                 Text(
-                    text = "No commentary yet",
+                    text = stringResource(R.string.commentary_empty),
                     style = BodyMuted.copy(fontSize = 14.sp),
                     color = NightTextSecondary,
                 )
                 Text(
-                    text = "Ball-by-ball text appears once the match is under way.",
+                    text = stringResource(R.string.commentary_empty_hint),
                     style = OverlineLabel,
                     color = NightTextTertiary,
                 )

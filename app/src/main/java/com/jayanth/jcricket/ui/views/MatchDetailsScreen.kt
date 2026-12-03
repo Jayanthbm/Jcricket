@@ -24,6 +24,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -31,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.findViewTreeLifecycleOwner
+import com.jayanth.jcricket.R
 import com.jayanth.jcricket.data.model.v2.MatchV2
 import com.jayanth.jcricket.ui.theme.NightCanvas
 import com.jayanth.jcricket.ui.theme.NightHairline
@@ -118,7 +122,7 @@ fun MatchDetailsScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 InlineError(
-                    message = state.error ?: "Could not load this match",
+                    message = state.error ?: stringResource(R.string.match_load_failed),
                     onRetry = viewModel::refresh,
                 )
             }
@@ -177,7 +181,7 @@ private fun DetailHeader(match: MatchV2?, onBack: () -> Unit) {
         BackButton(onBack = onBack)
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = match?.series?.name ?: "Match",
+                text = match?.series?.name ?: stringResource(R.string.match_title_fallback),
                 color = NightTextPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -200,13 +204,15 @@ private fun DetailHeader(match: MatchV2?, onBack: () -> Unit) {
 
 @Composable
 private fun BackButton(onBack: () -> Unit) {
+    val backLabel = stringResource(R.string.match_back)
     Box(
         modifier = Modifier
             .size(44.dp)
             .clip(CircleShape)
             .background(NightSurface)
             .border(1.dp, NightHairline, CircleShape)
-            .clickable(onClick = onBack),
+            .clickable(onClick = onBack)
+            .semantics { contentDescription = backLabel },
         contentAlignment = Alignment.Center,
     ) {
         Text(
@@ -240,7 +246,7 @@ private fun TabBar(
                 verticalArrangement = Arrangement.Center,
             ) {
                 Text(
-                    text = tab.label,
+                    text = stringResource(tab.labelRes),
                     style = ScoreNumeralSmall,
                     color = if (isSelected) NightSignal else NightTextSecondary,
                     maxLines = 1,
@@ -275,7 +281,7 @@ private fun TerminalState(message: String, onBack: () -> Unit) {
             fontSize = 15.sp,
         )
         Text(
-            text = "Back to matches",
+            text = stringResource(R.string.match_back_to_matches),
             style = ScoreNumeralSmall,
             color = NightSignal,
             modifier = Modifier

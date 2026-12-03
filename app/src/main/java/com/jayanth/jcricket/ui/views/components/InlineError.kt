@@ -12,7 +12,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.jayanth.jcricket.R
 import com.jayanth.jcricket.ui.theme.BodyMuted
 import com.jayanth.jcricket.ui.theme.NightHairline
 import com.jayanth.jcricket.ui.theme.NightLive
@@ -47,7 +49,7 @@ fun InlineError(
         )
         if (onRetry != null) {
             Text(
-                text = "RETRY",
+                text = stringResource(R.string.action_retry),
                 style = ScoreNumeralSmall,
                 color = NightSignal,
                 maxLines = 1,
