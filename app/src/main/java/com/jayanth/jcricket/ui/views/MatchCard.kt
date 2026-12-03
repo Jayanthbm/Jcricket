@@ -1,256 +1,220 @@
 package com.jayanth.jcricket.ui.views
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.SubcomposeAsyncImage
-import com.jayanth.jcricket.data.model.Match
-import com.jayanth.jcricket.data.model.Team
-import com.jayanth.jcricket.ui.theme.BgDark
-import com.jayanth.jcricket.ui.theme.BorderDark
-import com.jayanth.jcricket.ui.theme.CardBgDark
-import com.jayanth.jcricket.ui.theme.FormatOdiColor
-import com.jayanth.jcricket.ui.theme.FormatT20Color
-import com.jayanth.jcricket.ui.theme.FormatTestColor
-import com.jayanth.jcricket.ui.theme.LiveColor
-import com.jayanth.jcricket.ui.theme.ResultColor
-import com.jayanth.jcricket.ui.theme.TextPrimaryDark
-import com.jayanth.jcricket.ui.theme.TextSecondaryDark
-import com.jayanth.jcricket.ui.theme.UpcomingColor
-import com.jayanth.jcricket.ui.views.components.formatStartDate
+import com.jayanth.jcricket.data.model.v2.MatchV2
+import com.jayanth.jcricket.data.model.v2.TeamCard
+import com.jayanth.jcricket.ui.theme.CardTitle
+import com.jayanth.jcricket.ui.theme.NightHairline
+import com.jayanth.jcricket.ui.theme.NightSignal
+import com.jayanth.jcricket.ui.theme.NightSurface
+import com.jayanth.jcricket.ui.theme.NightSurfaceRaised
+import com.jayanth.jcricket.ui.theme.NightTextPrimary
+import com.jayanth.jcricket.ui.theme.NightTextSecondary
+import com.jayanth.jcricket.ui.theme.NightTextTertiary
+import com.jayanth.jcricket.ui.theme.OverlineLabel
+import com.jayanth.jcricket.ui.theme.ScoreCard
+import com.jayanth.jcricket.ui.theme.ScoreNumeral
+import com.jayanth.jcricket.ui.views.components.Fact
+import com.jayanth.jcricket.ui.views.components.FactRail
+import com.jayanth.jcricket.ui.views.components.FormatPill
+import com.jayanth.jcricket.ui.views.components.ScoreText
+import com.jayanth.jcricket.ui.views.components.StatePill
+import com.jayanth.jcricket.ui.views.components.TeamMark
+import java.util.Locale
 
+/**
+ * The one live match on the board gets the full card. Everything numbers-wise comes straight from
+ * the API: `innings[].display`, `partnership.display`, `lastWicket.score`, and `runRate`.
+ */
 @Composable
-fun MatchCard(
-    match: Match,
-    onClick: (Match) -> Unit,
-    modifier: Modifier = Modifier
+fun LiveHeroCard(
+    match: MatchV2,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    val isLive = match.statusType.lowercase() == "live"
-
-    Card(
+    val live = match.live
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .clickable { onClick(match) },
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, BorderDark),
-        colors = CardDefaults.cardColors(
-            containerColor = CardBgDark,
-            contentColor = TextPrimaryDark
-        )
-    ) {
-        Column(
-            modifier = Modifier.padding(18.dp)
-        ) {
-            // Header Row: Series Name and badges
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = match.seriesName,
-                    color = TextSecondaryDark,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    // Format Badge
-                    val formatColor = when (match.matchFormat.uppercase()) {
-                        "T20" -> FormatT20Color
-                        "ODI" -> FormatOdiColor
-                        "TEST" -> FormatTestColor
-                        else -> UpcomingColor
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(formatColor.copy(alpha = 0.15f))
-                            .border(BorderStroke(1.dp, formatColor.copy(alpha = 0.5f)))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = match.matchFormat,
-                            color = formatColor,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    // Status Badge
-                    val statusBadgeColor = when (match.statusType.lowercase()) {
-                        "live" -> LiveColor
-                        "upcoming" -> UpcomingColor
-                        "completed", "result" -> ResultColor
-                        else -> TextSecondaryDark
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(statusBadgeColor.copy(alpha = 0.12f))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        if (isLive) {
-                            val infiniteTransition = rememberInfiniteTransition(label = "pulse")
-                            val alpha by infiniteTransition.animateFloat(
-                                initialValue = 0.3f,
-                                targetValue = 1f,
-                                animationSpec = infiniteRepeatable(
-                                    animation = tween(800, easing = LinearEasing),
-                                    repeatMode = RepeatMode.Reverse
-                                ),
-                                label = "alpha"
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .padding(end = 4.dp)
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(LiveColor.copy(alpha = alpha))
-                            )
-                        }
-                        Text(
-                            text = match.statusType,
-                            color = statusBadgeColor,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Teams & Scores Columns
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                TeamRow(team = match.team1, score = match.score.team1)
-                TeamRow(team = match.team2, score = match.score.team2)
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Divider Line
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(BorderDark)
+            .padding(horizontal = 16.dp)
+            .background(
+                brush = Brush.verticalGradient(listOf(NightSurfaceRaised, NightSurface)),
+                shape = RoundedCornerShape(18.dp),
             )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // Footer / Match Status
-            val footerText = if (match.state == "Preview" && match.startDate > 0) {
-                "Match starts at ${formatStartDate(match.startDate)}"
-            } else {
-                match.status
-            }
-
+            .border(1.dp, NightHairline, RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StatePill(state = match.state, label = match.stateLabel)
+            FormatPill(format = match.format, label = match.formatLabel)
             Text(
-                text = footerText,
-                color = if (isLive) LiveColor else TextSecondaryDark,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                text = match.series?.name.orEmpty(),
+                style = OverlineLabel,
+                color = NightTextTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            match.teams.forEach { team ->
+                HeroTeamLine(team = team, isLive = match.isLive)
+            }
+        }
+
+        val facts = buildList {
+            live?.score?.runRate?.let {
+                add(Fact("CRR", String.format(Locale.US, "%.2f", it)))
+            }
+            live?.partnership?.display?.let { add(Fact("Partnership", it)) }
+            live?.lastWicket?.let { wicket ->
+                val value = listOfNotNull(wicket.batter, wicket.score).joinToString("  ")
+                if (value.isNotBlank()) add(Fact("Last wkt", value))
+            }
+        }
+        if (facts.isNotEmpty()) {
+            FactRail(facts = facts.take(3))
+        }
+
+        match.status?.takeIf { it.isNotBlank() }?.let { status ->
+            Text(
+                text = status,
+                style = ScoreNumeral.copy(fontSize = 12.sp),
+                color = NightTextSecondary,
                 maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
 }
 
 @Composable
-private fun TeamRow(team: Team, score: String?) {
+private fun HeroTeamLine(team: TeamCard, isLive: Boolean) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f)
-        ) {
-            // Team Icon with coil loader and error handling
-            if (!team.icon.isNullOrEmpty()) {
-                SubcomposeAsyncImage(
-                    model = team.icon,
-                    contentDescription = team.name,
-                    loading = {
-                        Box(
-                            modifier = Modifier
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .background(BorderDark)
-                        )
-                    },
-                    error = {
-                        // Error callback: displays nothing (hides image container, matches CSS error)
-                    },
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(BgDark)
-                        .padding(2.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-            }
-            Text(
-                text = team.shortName,
-                color = TextPrimaryDark,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        TeamMark(icon = team.icon, shortName = team.shortName, size = 30.dp)
         Text(
-            text = score ?: "-",
-            color = TextPrimaryDark,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace
+            text = team.shortName ?: team.name.orEmpty(),
+            style = CardTitle,
+            color = if (team.isBatting && isLive) NightSignal else NightTextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        ScoreText(
+            text = teamDisplay(team),
+            style = ScoreCard,
+            color = if (team.isBatting && isLive) NightSignal else NightTextPrimary,
         )
     }
 }
+
+/**
+ * Compact row for upcoming and finished matches. No gradient, no rail — the list stays scannable
+ * under the hero.
+ */
+@Composable
+fun MatchRow(
+    match: MatchV2,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 3.dp)
+            .background(NightSurface, RoundedCornerShape(12.dp))
+            .border(1.dp, NightHairline, RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .heightIn(min = 44.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            FormatPill(format = match.format, label = match.formatLabel)
+            Text(
+                text = match.matchDesc.orEmpty(),
+                style = OverlineLabel,
+                color = NightTextTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            StatePill(state = match.state, label = match.stateLabel)
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            match.teams.forEach { team ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    TeamMark(icon = team.icon, shortName = team.shortName, size = 20.dp)
+                    Text(
+                        text = team.shortName ?: team.name.orEmpty(),
+                        style = ScoreNumeral,
+                        color = NightTextPrimary,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ScoreText(
+                        text = teamDisplay(team),
+                        style = ScoreNumeral,
+                        color = NightTextPrimary,
+                    )
+                }
+            }
+        }
+
+        val footer = when {
+            match.isComplete && !match.result?.text.isNullOrBlank() -> match.result?.text
+            match.isUpcoming -> match.startTimeText
+            else -> match.status
+        }
+        footer?.takeIf { it.isNotBlank() }?.let {
+            Text(
+                text = it,
+                style = OverlineLabel,
+                color = NightTextTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** `innings[].display` when an innings exists, else the flattened `score`, never a built string. */
+private fun teamDisplay(team: TeamCard): String? =
+    team.innings.lastOrNull()?.display ?: team.score

@@ -2,7 +2,6 @@ package com.jayanth.jcricket.ui.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.jayanth.jcricket.data.model.Match
 import com.jayanth.jcricket.data.model.MatchDetailsData
 import com.jayanth.jcricket.data.repository.MatchRepository
 import kotlinx.coroutines.Job
@@ -12,23 +11,16 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-sealed interface DashboardUiState {
-    object Loading : DashboardUiState
-    data class Success(val matches: List<Match>, val lastUpdated: Long) : DashboardUiState
-    data class Error(val message: String) : DashboardUiState
-}
-
+/**
+ * Details screen, id-driven. Still on the v1 endpoint until Phase 4 replaces the whole details
+ * screen; the list no longer goes through here (that is [HomeViewModel] on v2).
+ */
 class MatchViewModel : ViewModel() {
+
     private val repository = MatchRepository()
 
-    private val _dashboardUiState = MutableStateFlow<DashboardUiState>(DashboardUiState.Loading)
-    val dashboardUiState: StateFlow<DashboardUiState> = _dashboardUiState.asStateFlow()
-
-    private val _refreshingMatches = MutableStateFlow(false)
-    val refreshingMatches: StateFlow<Boolean> = _refreshingMatches.asStateFlow()
-
-    private val _selectedMatch = MutableStateFlow<Match?>(null)
-    val selectedMatch: StateFlow<Match?> = _selectedMatch.asStateFlow()
+    private val _selectedMatchId = MutableStateFlow<Int?>(null)
+    val selectedMatchId: StateFlow<Int?> = _selectedMatchId.asStateFlow()
 
     private val _matchDetails = MutableStateFlow<MatchDetailsData?>(null)
     val matchDetails: StateFlow<MatchDetailsData?> = _matchDetails.asStateFlow()
@@ -39,48 +31,21 @@ class MatchViewModel : ViewModel() {
     private val _detailsRefreshing = MutableStateFlow(false)
     val detailsRefreshing: StateFlow<Boolean> = _detailsRefreshing.asStateFlow()
 
-    // Tick flow to force recomposition of human-readable relative time strings
-    private val _timeTick = MutableStateFlow(0)
-    val timeTick: StateFlow<Int> = _timeTick.asStateFlow()
-
     private var pollingJob: Job? = null
-    private var timeTickJob: Job? = null
 
     init {
-        fetchMatches()
-        startTimers()
+        startDetailsPolling()
     }
 
-    fun fetchMatches(isRefresh: Boolean = false) {
+    fun openMatch(matchId: Int) {
+        _selectedMatchId.value = matchId
+        _matchDetails.value = null
         viewModelScope.launch {
-            if (isRefresh) {
-                _refreshingMatches.value = true
-            } else {
-                _dashboardUiState.value = DashboardUiState.Loading
-            }
-            try {
-                val data = repository.getMatches()
-                _dashboardUiState.value = DashboardUiState.Success(data.matches, data.lastUpdated)
-            } catch (e: Exception) {
-                if (!isRefresh) {
-                    _dashboardUiState.value = DashboardUiState.Error(e.message ?: "Failed to fetch matches")
-                }
-            } finally {
-                _refreshingMatches.value = false
-            }
-        }
-    }
-
-    fun openMatch(match: Match) {
-        viewModelScope.launch {
-            _selectedMatch.value = match
             _detailsLoading.value = true
             try {
-                val details = repository.getMatchDetails(match.matchId)
-                _matchDetails.value = details
+                _matchDetails.value = repository.getMatchDetails(matchId)
             } catch (e: Exception) {
-                e.printStackTrace()
-                // Keep selectedMatch but details remain null; UI can render error state
+                // Screen renders its own error state from a null payload.
             } finally {
                 _detailsLoading.value = false
             }
@@ -88,15 +53,13 @@ class MatchViewModel : ViewModel() {
     }
 
     fun refreshMatchDetails() {
-        val match = _selectedMatch.value ?: return
+        val matchId = _selectedMatchId.value ?: return
         viewModelScope.launch {
             _detailsRefreshing.value = true
             try {
-                val details = repository.getMatchDetails(match.matchId)
-                _matchDetails.value = details
+                _matchDetails.value = repository.getMatchDetails(matchId)
             } catch (e: Exception) {
-                e.printStackTrace()
-                // Log/handle error
+                // Keep whatever is on screen.
             } finally {
                 _detailsRefreshing.value = false
             }
@@ -104,50 +67,33 @@ class MatchViewModel : ViewModel() {
     }
 
     fun closeMatchDetails() {
-        _selectedMatch.value = null
+        _selectedMatchId.value = null
         _matchDetails.value = null
     }
 
-    private fun startTimers() {
-        // 1. Time ticks every 10 seconds for relative time strings
-        timeTickJob = viewModelScope.launch {
-            while (true) {
-                delay(10000)
-                _timeTick.value += 1
-            }
-        }
-
-        // 2. Dashboard or Live details auto-refresh loop
+    private fun startDetailsPolling() {
         pollingJob = viewModelScope.launch {
             while (true) {
-                val match = _selectedMatch.value
-                val details = _matchDetails.value
+                val matchId = _selectedMatchId.value
+                if (matchId == null) {
+                    delay(IDLE_DELAY_MS)
+                    continue
+                }
 
-                if (match == null) {
-                    // Dashboard view: refresh matches list every 15 seconds
-                    delay(15000)
-                    try {
-                        val data = repository.getMatches()
-                        _dashboardUiState.value = DashboardUiState.Success(data.matches, data.lastUpdated)
-                    } catch (e: Exception) {
-                        // Suppress background errors
-                    }
-                } else {
-                    // Match details view: refresh details every 10 seconds if match is live
-                    val state = details?.state?.lowercase() ?: ""
-                    val isLive = state == "in progress" || state == "innings break"
-                    if (isLive) {
-                        delay(10000)
-                        try {
-                            val detailsUpdated = repository.getMatchDetails(match.matchId)
-                            _matchDetails.value = detailsUpdated
-                        } catch (e: Exception) {
-                            // Suppress background errors
-                        }
-                    } else {
-                        // Match is preview or finished; no auto-refresh loop needed, just check occasionally or wait
-                        delay(30000)
-                    }
+                val state = _matchDetails.value?.state?.lowercase().orEmpty()
+                val isLive = state == "in progress" || state == "innings break"
+                if (!isLive) {
+                    delay(IDLE_DELAY_MS)
+                    continue
+                }
+
+                delay(LIVE_DELAY_MS)
+                // The user may have gone back while we waited.
+                if (_selectedMatchId.value != matchId) continue
+                try {
+                    _matchDetails.value = repository.getMatchDetails(matchId)
+                } catch (e: Exception) {
+                    // Suppress background errors; the next beat retries.
                 }
             }
         }
@@ -156,6 +102,10 @@ class MatchViewModel : ViewModel() {
     override fun onCleared() {
         super.onCleared()
         pollingJob?.cancel()
-        timeTickJob?.cancel()
+    }
+
+    private companion object {
+        const val LIVE_DELAY_MS = 10_000L
+        const val IDLE_DELAY_MS = 30_000L
     }
 }
