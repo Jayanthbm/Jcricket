@@ -6,14 +6,14 @@ import androidx.wear.compose.material.Colors
 import androidx.wear.compose.material.MaterialTheme
 
 // Wear Theme Colors
-val BgDark = Color(0xFF111827)
-val CardBgDark = Color(0xFF1F2937)
+val BgDark = Color(0xFF070C16)
+val CardBgDark = Color(0xFF0F172A)
 val TextPrimaryDark = Color(0xFFF9FAFB)
 val TextSecondaryDark = Color(0xFF9CA3AF)
 
 // Status & Format Colors
 val LiveColor = Color(0xFFF87171)
-val UpcomingColor = Color(0xFF60A5FA)
+val UpcomingColor = Color(0xFFC9FA4B)
 val ResultColor = Color(0xFF4ADE80)
 
 val FormatTestColor = Color(0xFFA78BFA)
