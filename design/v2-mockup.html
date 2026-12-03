@@ -1,0 +1,1344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jcricket · v2 design review — watch-first</title>
+<style>
+  :root{
+    --page:#05070D;
+    --app:#070C16;
+    --surface:#0F1725;
+    --surface-2:#141F31;
+    --surface-3:#1A2740;
+    --stroke:rgba(148,163,184,.13);
+    --stroke-2:rgba(148,163,184,.22);
+    --text:#F3F6FC;
+    --text-2:#9AA8BE;
+    --text-3:#66748C;
+    --lime:#C9FA4B;
+    --lime-soft:rgba(201,250,75,.12);
+    --live:#FF4D6D;
+    --live-soft:rgba(255,77,109,.13);
+    --win:#3DDC97;
+    --amber:#FFB020;
+    --sky:#4CC9F0;
+    --violet:#B69CFF;
+    --radius:22px;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","Inter","Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1100px 520px at 18% -8%, rgba(201,250,75,.07), transparent 62%),
+      radial-gradient(900px 460px at 88% 4%, rgba(76,201,240,.07), transparent 60%),
+      var(--page);
+    color:var(--text);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+    padding:0 0 96px;
+  }
+  .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+
+  /* ---------- review chrome ---------- */
+  .review-bar{
+    position:sticky;top:0;z-index:50;
+    display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    padding:14px 32px;
+    background:rgba(5,7,13,.82);
+    backdrop-filter:blur(18px);
+    border-bottom:1px solid var(--stroke);
+  }
+  .brand-mark{
+    width:26px;height:26px;border-radius:50%;
+    background:radial-gradient(circle at 32% 28%, #E7FF9B, var(--lime) 46%, #7EA80F 100%);
+    box-shadow:0 0 0 1px rgba(0,0,0,.4), 0 0 22px rgba(201,250,75,.35);
+    position:relative;flex:0 0 auto;
+  }
+  .brand-mark::after{
+    content:"";position:absolute;inset:7px 0;border-top:1.5px solid rgba(0,0,0,.45);
+    border-bottom:1.5px solid rgba(0,0,0,.45);transform:rotate(-18deg);
+  }
+  .review-title{font-size:15px;font-weight:650;letter-spacing:-.01em}
+  .review-title span{color:var(--text-3);font-weight:500}
+  .review-meta{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--text-3)}
+  .tag{
+    padding:5px 10px;border-radius:999px;border:1px solid var(--stroke-2);
+    color:var(--text-2);font-size:11px;letter-spacing:.02em;white-space:nowrap;
+  }
+  .tag b{color:var(--lime);font-weight:600}
+
+  main{max-width:1320px;margin:0 auto;padding:0 32px}
+  section{padding:56px 0 8px}
+  .eyebrow{
+    font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3);
+    display:flex;align-items:center;gap:10px;margin-bottom:12px;
+  }
+  .eyebrow::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,var(--stroke-2),transparent)}
+  h2{font-size:30px;letter-spacing:-.025em;font-weight:680;line-height:1.15}
+  .lede{color:var(--text-2);font-size:14px;line-height:1.62;max-width:78ch;margin-top:10px}
+  .lede b{color:var(--text);font-weight:600}
+
+  .callout{
+    border:1px solid rgba(201,250,75,.22);border-radius:18px;padding:18px 20px;
+    background:linear-gradient(120deg,rgba(201,250,75,.09),rgba(15,23,37,.55));
+    margin-top:24px;display:flex;gap:16px;align-items:flex-start;
+  }
+  .callout .ic{font-family:var(--mono);font-size:11px;color:var(--lime);letter-spacing:.1em;padding-top:2px}
+  .callout p{font-size:13px;line-height:1.6;color:var(--text-2)}
+  .callout p b{color:var(--text)}
+
+  /* ---------- parity ---------- */
+  .parity{width:100%;border-collapse:collapse;margin-top:26px;font-size:12.5px}
+  .parity th{
+    text-align:left;font-size:9.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--text-3);
+    padding:0 12px 9px;border-bottom:1px solid var(--stroke-2);font-weight:650;
+  }
+  .parity th.c{text-align:center}
+  .parity td{padding:9px 12px;border-bottom:1px solid var(--stroke);color:var(--text-2)}
+  .parity td:first-child{color:var(--text);font-weight:550}
+  .parity td.c{text-align:center}
+  .parity .yes{color:var(--lime);font-weight:650}
+  .parity .no{color:var(--text-3)}
+  .parity .why{font-size:11px;color:var(--text-3);line-height:1.4}
+  .parity tr.watch td{background:linear-gradient(90deg,rgba(201,250,75,.05),transparent)}
+
+  /* ---------- tokens ---------- */
+  .token-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:26px}
+  .swatch{
+    border:1px solid var(--stroke);border-radius:16px;padding:12px;
+    background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0));
+  }
+  .swatch .chip{height:44px;border-radius:10px;margin-bottom:10px;border:1px solid rgba(255,255,255,.08)}
+  .swatch .name{font-size:12px;font-weight:600}
+  .swatch .hex{font-size:10.5px;color:var(--text-3);font-family:var(--mono);margin-top:2px}
+  .swatch .use{font-size:10.5px;color:var(--text-3);margin-top:6px;line-height:1.4}
+
+  .principles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:24px}
+  .principle{border:1px solid var(--stroke);border-radius:16px;padding:16px 18px;background:var(--surface)}
+  .principle h3{font-size:13px;font-weight:650;margin-bottom:6px}
+  .principle p{font-size:12.5px;color:var(--text-2);line-height:1.55}
+  .principle .idx{font-family:var(--mono);font-size:10px;color:var(--lime);letter-spacing:.1em}
+
+  /* ---------- frames ---------- */
+  .frames{display:flex;flex-wrap:wrap;gap:34px 30px;margin-top:28px;align-items:flex-start}
+  .frame{width:380px}
+  .frame.wide{width:372px}
+  .frame-cap{margin-top:16px}
+  .frame-cap .num{font-family:var(--mono);font-size:10.5px;color:var(--lime);letter-spacing:.08em}
+  .frame-cap h3{font-size:15px;font-weight:650;margin-top:4px;letter-spacing:-.01em}
+  .frame-cap p{font-size:12px;color:var(--text-2);line-height:1.55;margin-top:6px}
+  .frame-cap .fields{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+  .frame-cap .fields code{
+    font-family:var(--mono);font-size:9.5px;color:var(--text-3);
+    background:rgba(148,163,184,.08);border:1px solid var(--stroke);
+    padding:2px 6px;border-radius:5px;
+  }
+
+  /* ---------- phone shell ---------- */
+  .phone{
+    width:380px;height:800px;border-radius:50px;padding:10px;
+    background:linear-gradient(160deg,#313846,#0B0F16 46%,#1A2130);
+    box-shadow:0 40px 80px -30px rgba(0,0,0,.95), 0 0 0 1px rgba(255,255,255,.07);
+    position:relative;
+  }
+  .screen{
+    width:100%;height:100%;border-radius:41px;overflow:hidden;position:relative;
+    background:
+      radial-gradient(420px 260px at 12% -6%, rgba(201,250,75,.10), transparent 64%),
+      radial-gradient(360px 240px at 92% 0%, rgba(76,201,240,.09), transparent 62%),
+      var(--app);
+    display:flex;flex-direction:column;
+  }
+  .island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:104px;height:26px;border-radius:14px;background:#000;z-index:30}
+  .statusbar{
+    height:46px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+    padding:0 26px;font-size:12px;font-weight:600;letter-spacing:.01em;color:var(--text);
+  }
+  .sb-icons{display:flex;align-items:center;gap:5px}
+  .sb-bars{display:flex;align-items:flex-end;gap:1.5px;height:9px}
+  .sb-bars i{width:2.5px;border-radius:1px;background:var(--text);display:block}
+  .sb-bars i:nth-child(1){height:3px}.sb-bars i:nth-child(2){height:5px}
+  .sb-bars i:nth-child(3){height:7px}.sb-bars i:nth-child(4){height:9px}
+  .sb-batt{width:20px;height:10px;border:1.3px solid rgba(243,246,252,.6);border-radius:3px;position:relative}
+  .sb-batt::before{content:"";position:absolute;inset:1.6px;right:6px;background:var(--text);border-radius:1px}
+  .sb-batt::after{content:"";position:absolute;right:-3px;top:3px;width:1.6px;height:4px;background:rgba(243,246,252,.6);border-radius:0 1px 1px 0}
+
+  .appbar{flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:8px 18px 14px}
+  .appbar.home{padding:6px 18px 16px;align-items:flex-start}
+  .icon-btn{
+    width:36px;height:36px;border-radius:12px;flex:0 0 auto;
+    border:1px solid var(--stroke);background:rgba(255,255,255,.035);
+    display:grid;place-items:center;color:var(--text);
+  }
+  .icon-btn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+  .ab-title{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+  .ab-title .l1{font-size:10.5px;color:var(--text-3);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ab-title .l2{font-size:14.5px;font-weight:640;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .content{flex:1 1 auto;min-height:0;padding:0 16px;display:flex;flex-direction:column;gap:13px;overflow:hidden}
+  .home-ind{flex:0 0 auto;height:22px;display:grid;place-items:center}
+  .home-ind::after{content:"";width:120px;height:4.5px;border-radius:3px;background:rgba(243,246,252,.28)}
+
+  /* ---------- primitives ---------- */
+  .pill{
+    display:inline-flex;align-items:center;gap:5px;
+    padding:4px 9px;border-radius:999px;font-size:9.5px;font-weight:700;
+    letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;border:1px solid transparent;
+  }
+  .pill-live{color:#FFD9E0;background:var(--live-soft);border-color:rgba(255,77,109,.34)}
+  .pill-live .dot{width:5px;height:5px;border-radius:50%;background:var(--live);box-shadow:0 0 0 3px rgba(255,77,109,.18);animation:pulse 1.8s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .pill-fmt{font-family:var(--mono);font-weight:600;letter-spacing:.08em;font-size:9px}
+  .fmt-t20{color:var(--amber);background:rgba(255,176,32,.12);border-color:rgba(255,176,32,.26)}
+  .fmt-odi{color:var(--sky);background:rgba(76,201,240,.12);border-color:rgba(76,201,240,.26)}
+  .fmt-test{color:var(--violet);background:rgba(182,156,255,.12);border-color:rgba(182,156,255,.26)}
+  .pill-done{color:#BDF5DC;background:rgba(61,220,151,.11);border-color:rgba(61,220,151,.26)}
+  .pill-soon{color:#CFE1FF;background:rgba(154,168,190,.12);border-color:rgba(148,163,184,.24)}
+
+  .card{background:linear-gradient(168deg, rgba(29,42,64,.92), rgba(13,20,33,.94));border:1px solid var(--stroke);border-radius:var(--radius)}
+  .monogram{
+    width:34px;height:34px;border-radius:12px;flex:0 0 auto;display:grid;place-items:center;
+    font-size:10.5px;font-weight:750;letter-spacing:.02em;color:#EAF2FF;
+    background:linear-gradient(160deg, color-mix(in srgb, var(--tone) 40%, #0b1220), rgba(7,12,22,.9));
+    box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--tone) 45%, transparent);
+  }
+  .monogram.sm{width:26px;height:26px;border-radius:9px;font-size:8.5px}
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;margin-top:4px}
+  .section-head .t{font-size:12.5px;font-weight:680;letter-spacing:.01em}
+  .section-head .t em{font-style:normal;color:var(--text-3);font-weight:500;font-family:var(--mono);font-size:10px;margin-left:6px}
+  .section-head .a{font-size:10.5px;color:var(--text-3)}
+
+  /* ---------- 01 home ---------- */
+  .hero-live{
+    padding:16px;border-radius:24px;position:relative;overflow:hidden;
+    background:radial-gradient(280px 140px at 88% -18%, rgba(201,250,75,.20), transparent 70%),
+      linear-gradient(166deg, #16233A, #0C1421 58%);
+    border:1px solid rgba(201,250,75,.18);
+    box-shadow:0 18px 40px -26px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .hero-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .series{font-size:10px;color:var(--text-2);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550}
+  .hero-sub{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:9.5px;color:var(--text-3)}
+  .team-row{display:flex;align-items:center;gap:10px;margin-top:13px}
+  .team-row:first-of-type{margin-top:15px}
+  .team-name{flex:1;min-width:0}
+  .team-name .full{font-size:9.5px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .team-name .nm{font-size:14px;font-weight:640;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .team-score{text-align:right;white-space:nowrap}
+  .team-score .s{font-family:var(--mono);font-size:20px;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .team-score .o{font-family:var(--mono);font-size:9.5px;color:var(--text-3);margin-top:1px}
+  .team-row.dim .nm{color:var(--text-2);font-weight:550}
+  .team-row.dim .s{color:var(--text-3)}
+  .bat-dot{width:6px;height:6px;border-radius:50%;background:var(--lime);box-shadow:0 0 0 3px rgba(201,250,75,.14);margin-left:-4px;margin-right:2px}
+
+  .stat-rail{margin-top:14px;padding-top:12px;border-top:1px solid rgba(148,163,184,.15);display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stat-rail > div{position:relative;padding-left:12px}
+  .stat-rail > div:first-child{padding-left:0}
+  .stat-rail > div + div::before{content:"";position:absolute;left:0;top:1px;bottom:1px;width:1px;background:rgba(148,163,184,.16)}
+  .stat-rail span{display:block;font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--text-3)}
+  .stat-rail strong{display:block;font-family:var(--mono);font-size:11.5px;font-weight:600;margin-top:3px;letter-spacing:-.01em}
+
+  .chips{display:flex;gap:6px;margin-top:2px}
+  .fchip{flex:1;text-align:center;padding:8px 0;border-radius:11px;font-size:11px;font-weight:600;color:var(--text-2);background:rgba(148,163,184,.07);border:1px solid transparent}
+  .fchip.on{background:var(--lime);color:#0C1403;border-color:rgba(201,250,75,.5);box-shadow:0 6px 18px -10px rgba(201,250,75,.9)}
+  .fchip .n{font-family:var(--mono);font-size:9.5px;opacity:.7;margin-left:3px}
+
+  .row-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:16px;background:rgba(148,163,184,.045);border:1px solid rgba(148,163,184,.09)}
+  .row-item .ri-main{flex:1;min-width:0}
+  .row-item .ri-series{font-size:9px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.02em}
+  .row-item .ri-teams{font-size:12.5px;font-weight:626;margin-top:2px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row-item .ri-meta{font-family:var(--mono);font-size:9.5px;color:var(--text-2);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row-item .ri-res{font-size:9.5px;color:var(--win);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:550}
+  .row-item .ri-right{text-align:right;flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+
+  /* ---------- phone detail ---------- */
+  .hero-score{padding:15px 16px 14px;border-radius:24px;background:linear-gradient(168deg,#17253D,#0B1320 62%);border:1px solid var(--stroke);position:relative;overflow:hidden}
+  .hero-score::after{content:"";position:absolute;right:-46px;top:-52px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle, rgba(201,250,75,.16), transparent 68%)}
+  .hs-top{display:flex;align-items:center;justify-content:space-between;position:relative;z-index:1}
+  .hs-team{display:flex;align-items:center;gap:7px;font-size:10.5px;color:var(--text-2);font-weight:600;letter-spacing:.01em}
+  .hs-score{display:flex;align-items:flex-end;gap:10px;margin-top:6px;position:relative;z-index:1}
+  .hs-score .runs{font-family:var(--mono);font-size:46px;line-height:.98;font-weight:700;letter-spacing:-.055em}
+  .hs-score .runs .wk{color:var(--text-2);font-weight:600;font-size:30px;letter-spacing:-.03em}
+  .hs-score .side{margin-bottom:4px;font-family:var(--mono);font-size:9.5px;color:var(--text-2);line-height:1.5}
+  .hs-other{display:flex;align-items:center;gap:7px;margin-top:10px;font-size:10.5px;color:var(--text-3);position:relative;z-index:1}
+  .hs-other .nm{color:var(--text-2);font-weight:550}
+  .hs-other .sc{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--text-3)}
+
+  .over-strip{display:flex;align-items:center;gap:6px;padding:11px 13px;border-radius:18px;background:rgba(148,163,184,.05);border:1px solid rgba(148,163,184,.1)}
+  .over-strip .lbl{font-size:8.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3);margin-right:2px;white-space:nowrap}
+  .ball{width:23px;height:23px;border-radius:50%;display:grid;place-items:center;font-family:var(--mono);font-size:10px;font-weight:700;background:rgba(148,163,184,.14);color:var(--text);box-shadow:inset 0 0 0 1px rgba(148,163,184,.14);flex:0 0 auto}
+  .ball.four{background:rgba(76,201,240,.18);color:#C9F1FF;box-shadow:inset 0 0 0 1px rgba(76,201,240,.4)}
+  .ball.six{background:rgba(182,156,255,.2);color:#E7DEFF;box-shadow:inset 0 0 0 1px rgba(182,156,255,.42)}
+  .ball.out{background:rgba(255,77,109,.2);color:#FFD3DC;box-shadow:inset 0 0 0 1px rgba(255,77,109,.45)}
+  .ball.dot{color:var(--text-3)}
+  .over-strip .tail{margin-left:auto;font-family:var(--mono);font-size:9px;color:var(--text-3);white-space:nowrap}
+
+  .data-card{padding:12px 13px 8px;border-radius:18px;background:rgba(15,23,37,.82);border:1px solid var(--stroke)}
+  .dc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .dc-title{font-size:8.8px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);font-weight:650}
+  .dc-note{font-size:8.8px;color:var(--text-3);font-family:var(--mono)}
+  .tbl{width:100%;border-collapse:collapse}
+  .tbl th{font-size:8.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);font-weight:600;text-align:right;padding:0 0 6px}
+  .tbl th:first-child{text-align:left}
+  .tbl td{padding:6px 0;font-size:11.5px;border-top:1px solid rgba(148,163,184,.08)}
+  .tbl td.num{text-align:right;font-family:var(--mono);font-size:11px;font-variant-numeric:tabular-nums;color:var(--text)}
+  .tbl td.name{font-weight:580;max-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tbl td.name .star{color:var(--lime);font-size:9px;vertical-align:top;margin-left:1px}
+  .tbl tr.sub td{font-size:9px;color:var(--text-3);border-top:none;padding:0 0 6px;font-weight:400}
+  .tbl tr.sub td.name{font-weight:400}
+  .tbl td.dim,.tbl td.num.dim{color:var(--text-2)}
+
+  .wkt-strip{display:flex;align-items:flex-start;gap:8px;padding:10px 12px;border-radius:14px;background:rgba(255,77,109,.06);border:1px solid rgba(255,77,109,.16)}
+  .wkt-strip .w{width:18px;height:18px;border-radius:6px;background:rgba(255,77,109,.18);color:#FFB9C6;display:grid;place-items:center;font-family:var(--mono);font-size:9px;font-weight:700;flex:0 0 auto;margin-top:1px}
+  .wkt-strip .txt{font-size:9.8px;line-height:1.5;color:var(--text-2)}
+  .wkt-strip .txt b{color:var(--text);font-weight:600}
+
+  .tabbar{flex:0 0 auto;display:flex;gap:4px;padding:8px 16px 2px;border-top:1px solid rgba(148,163,184,.12);background:linear-gradient(180deg,rgba(7,12,22,.4),rgba(7,12,22,.96))}
+  .tab{flex:1;text-align:center;padding:8px 0 9px;font-size:11px;font-weight:600;color:var(--text-3);position:relative;letter-spacing:.01em}
+  .tab.on{color:var(--text)}
+  .tab.on::after{content:"";position:absolute;left:50%;transform:translateX(-50%);bottom:2px;width:26px;height:2.5px;border-radius:2px;background:var(--lime);box-shadow:0 0 12px rgba(201,250,75,.7)}
+
+  .mini-head{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:18px;background:linear-gradient(168deg,#152238,#0B1320);border:1px solid var(--stroke)}
+  .mini-head .sc{margin-left:auto;text-align:right}
+  .mini-head .sc .v{font-family:var(--mono);font-size:17px;font-weight:700;letter-spacing:-.03em}
+  .mini-head .sc .m{font-family:var(--mono);font-size:8.8px;color:var(--text-3);margin-top:1px}
+  .innings-switch{display:flex;gap:6px;padding:4px;border-radius:13px;background:rgba(148,163,184,.08)}
+  .isw{flex:1;text-align:center;padding:7px 4px;border-radius:10px;font-size:10.5px;font-weight:600;color:var(--text-3)}
+  .isw.on{background:rgba(255,255,255,.09);color:var(--text);box-shadow:inset 0 0 0 1px rgba(148,163,184,.2)}
+  .isw .mono{font-size:10px;margin-left:3px;color:var(--text-2)}
+  .totals{display:flex;align-items:center;justify-content:space-between;padding:9px 2px 2px;border-top:1px solid rgba(148,163,184,.16);margin-top:4px}
+  .totals .l{font-size:10.5px;color:var(--text-2);font-weight:600;letter-spacing:.01em}
+  .totals .r{font-family:var(--mono);font-size:11.5px;font-weight:700}
+  .fow{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+  .fow .w{font-family:var(--mono);font-size:9px;color:var(--text-2);background:rgba(148,163,184,.09);border:1px solid rgba(148,163,184,.14);padding:3px 7px;border-radius:7px}
+
+  .over-block{border:1px solid var(--stroke);border-radius:16px;overflow:hidden;background:rgba(15,23,37,.72)}
+  .ob-head{display:flex;align-items:center;gap:8px;padding:9px 12px;background:rgba(148,163,184,.07)}
+  .ob-head .n{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:.04em}
+  .ob-head .sc{margin-left:auto;font-family:var(--mono);font-size:9.5px;color:var(--text-2)}
+  .ob-head .r{font-size:9px;color:var(--text-3)}
+  .ball-row{display:flex;gap:9px;padding:8px 12px;border-top:1px solid rgba(148,163,184,.07);align-items:flex-start}
+  .ball-row .lab{font-family:var(--mono);font-size:9.5px;color:var(--text-3);width:22px;flex:0 0 auto;padding-top:1px}
+  .ball-row .txt{font-size:10.4px;line-height:1.5;color:var(--text-2);flex:1}
+  .ball-row .txt b{color:var(--text);font-weight:600}
+  .obadge{width:18px;height:18px;border-radius:6px;display:grid;place-items:center;font-family:var(--mono);font-size:9px;font-weight:700;background:rgba(148,163,184,.12);color:var(--text-2)}
+  .obadge.four{background:rgba(76,201,240,.18);color:#C9F1FF}
+  .obadge.six{background:rgba(182,156,255,.2);color:#E7DEFF}
+  .obadge.w{background:rgba(255,77,109,.2);color:#FFC2CE}
+  .info-row{display:flex;gap:8px;padding:9px 12px;align-items:flex-start;background:rgba(201,250,75,.035)}
+  .info-row .txt{font-size:10px;line-height:1.5;color:var(--text-2);font-style:italic}
+  .info-row .k{font-family:var(--mono);font-size:8px;color:var(--lime);letter-spacing:.08em;padding-top:2px;flex:0 0 auto}
+
+  .result-hero{padding:16px;border-radius:24px;background:linear-gradient(168deg,#122A2A,#0A1418 62%);border:1px solid rgba(61,220,151,.2);position:relative;overflow:hidden}
+  .result-hero::after{content:"";position:absolute;right:-50px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(61,220,151,.16),transparent 68%)}
+  .rh-series{font-size:9.5px;color:var(--text-3);letter-spacing:.02em;position:relative;z-index:1}
+  .rh-verdict{font-size:13px;font-weight:650;line-height:1.4;margin-top:6px;color:var(--win);letter-spacing:-.01em;position:relative;z-index:1;max-width:94%}
+  .rh-teams{margin-top:12px;display:flex;flex-direction:column;gap:8px;position:relative;z-index:1}
+  .rh-team{display:flex;align-items:center;gap:9px}
+  .rh-team .nm{font-size:12.5px;font-weight:600}
+  .rh-team .sc{margin-left:auto;font-family:var(--mono);font-size:14px;font-weight:700;letter-spacing:-.02em}
+  .rh-team.lose .nm,.rh-team.lose .sc{color:var(--text-2);font-weight:500}
+  .rh-team .win-mark{font-size:9px;color:var(--win);margin-left:4px;font-family:var(--mono)}
+  .meta-lines{margin-top:11px;font-size:9.5px;color:var(--text-3);line-height:1.65;position:relative;z-index:1}
+
+  .mom{display:flex;align-items:center;gap:11px;padding:12px;border-radius:20px;background:linear-gradient(120deg, rgba(201,250,75,.1), rgba(15,23,37,.85) 55%);border:1px solid rgba(201,250,75,.22);position:relative;overflow:hidden}
+  .avatar{width:44px;height:44px;border-radius:15px;flex:0 0 auto;position:relative;overflow:hidden;background:linear-gradient(150deg,#2A3A56,#141F31);display:grid;place-items:center;font-size:12px;font-weight:700;color:#DDE7F8;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+  .avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .mom .who{flex:1;min-width:0}
+  .mom .k{font-size:8px;letter-spacing:.12em;text-transform:uppercase;color:var(--lime);font-weight:700}
+  .mom .nm{font-size:13px;font-weight:650;margin-top:3px;letter-spacing:-.01em}
+  .mom .tm{font-size:9px;color:var(--text-3);margin-top:2px}
+  .mom .fig{text-align:right;font-family:var(--mono);font-size:15px;font-weight:700;letter-spacing:-.02em}
+
+  .innings-list{display:flex;flex-direction:column;gap:7px}
+  .inn-row{display:flex;align-items:center;gap:9px;padding:9px 12px;border-radius:13px;background:rgba(148,163,184,.05);border:1px solid rgba(148,163,184,.09)}
+  .inn-row .nm{font-size:11px;font-weight:600;color:var(--text-2)}
+  .inn-row .sc{margin-left:auto;font-family:var(--mono);font-size:11.5px;font-weight:600}
+
+  /* ---------- components ---------- */
+  .comp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:26px}
+  .comp{border:1px solid var(--stroke);border-radius:20px;background:var(--surface);padding:16px;display:flex;flex-direction:column;gap:10px}
+  .comp .lbl{font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);display:flex;justify-content:space-between;gap:8px}
+  .comp .lbl em{font-style:normal;color:var(--lime);font-family:var(--mono);font-size:9px}
+  .comp .desc{font-size:11.5px;color:var(--text-2);line-height:1.5}
+
+  .target{display:flex;align-items:center;gap:10px;padding:11px 13px;border-radius:14px;background:linear-gradient(90deg,rgba(201,250,75,.12),rgba(201,250,75,.03));border:1px solid rgba(201,250,75,.22)}
+  .target .big{font-family:var(--mono);font-size:16px;font-weight:700;letter-spacing:-.02em}
+  .target .sub{font-size:9.5px;color:var(--text-2);line-height:1.45}
+  .target .rrr{margin-left:auto;text-align:right;font-family:var(--mono);font-size:9px;color:var(--text-3)}
+
+  .wp-wrap{padding:11px 13px;border-radius:14px;background:rgba(15,23,37,.7);border:1px solid var(--stroke)}
+  .wp-bar{display:flex;height:8px;border-radius:5px;overflow:hidden;background:rgba(148,163,184,.14)}
+  .wp-bar i{display:block;height:100%}
+  .wp-bar .a{background:linear-gradient(90deg,#8FD33A,#C9FA4B)}
+  .wp-bar .b{background:linear-gradient(90deg,#4A5A76,#6F819E)}
+  .wp-lab{display:flex;justify-content:space-between;margin-top:6px;font-size:9px;color:var(--text-3);font-family:var(--mono)}
+
+  .test-strip{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:rgba(182,156,255,.07);border:1px solid rgba(182,156,255,.2)}
+  .test-strip .d{font-family:var(--mono);font-size:9.5px;color:#DDD2FF;font-weight:600}
+  .test-strip .l{font-size:9.5px;color:var(--text-2)}
+  .test-strip .v{margin-left:auto;font-family:var(--mono);font-size:10px;font-weight:700;color:#DDD2FF}
+
+  .skeleton{height:11px;border-radius:4px;background:linear-gradient(90deg,rgba(148,163,184,.14),rgba(148,163,184,.28),rgba(148,163,184,.14));background-size:200% 100%;animation:shimmer 1.4s linear infinite}
+  @keyframes shimmer{0%{background-position:180% 0}100%{background-position:-60% 0}}
+  .errbox{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:13px;background:rgba(255,77,109,.07);border:1px solid rgba(255,77,109,.22)}
+  .errbox .t{font-size:10px;color:#FFC2CE;line-height:1.4}
+  .errbox .t b{display:block;color:#FFE1E7;font-weight:600;font-size:10.5px;margin-bottom:1px}
+  .errbox .retry{margin-left:auto;font-size:9.5px;font-weight:650;color:#0C1403;background:var(--lime);padding:5px 10px;border-radius:8px;white-space:nowrap}
+
+  /* ---------- watch ---------- */
+  .watch-row{display:flex;flex-wrap:wrap;gap:40px 34px;margin-top:28px;align-items:flex-start}
+  .watch{
+    width:372px;height:372px;border-radius:50%;padding:11px;
+    background:conic-gradient(from 200deg,#3A4250,#0D1117 30%,#2A3240 55%,#0A0D12 78%,#3A4250);
+    box-shadow:0 34px 70px -26px rgba(0,0,0,.95), 0 0 0 1px rgba(255,255,255,.06);
+  }
+  .watch-screen{
+    width:100%;height:100%;border-radius:50%;overflow:hidden;position:relative;
+    background:radial-gradient(300px 220px at 50% 8%, rgba(201,250,75,.08), transparent 66%), #05070D;
+    display:flex;flex-direction:column;padding:54px 40px 46px;text-align:center;
+  }
+  .watch-screen.compact{padding:44px 34px 38px}
+  .w-top{display:flex;align-items:center;justify-content:center;gap:6px;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--text-3);font-weight:650}
+  .w-top .live{color:var(--live)}
+  .w-card{background:rgba(20,31,49,.72);border:1px solid rgba(148,163,184,.14);border-radius:20px;padding:12px 13px;text-align:left}
+  .w-series{font-size:8.5px;color:var(--text-3);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .w-teams{display:flex;flex-direction:column;gap:5px;margin-top:7px}
+  .w-team{display:flex;align-items:center;gap:7px}
+  .w-team .nm{font-size:12px;font-weight:620;letter-spacing:-.01em}
+  .w-team .sc{margin-left:auto;font-family:var(--mono);font-size:12px;font-weight:700}
+  .w-team.dim .nm{color:var(--text-3);font-weight:500}
+  .w-team.dim .sc{color:var(--text-3)}
+  .w-status{font-size:8.8px;color:var(--text-3);margin-top:7px;padding-top:7px;border-top:1px solid rgba(148,163,184,.12);line-height:1.4}
+  .w-scroll-hint{font-size:8px;color:var(--text-3);letter-spacing:.1em;text-transform:uppercase;margin-top:auto}
+
+  .w-big-score{font-family:var(--mono);font-size:40px;font-weight:700;letter-spacing:-.06em;line-height:1;margin-top:8px}
+  .w-big-score .wk{color:var(--text-2);font-size:26px;font-weight:600}
+  .w-overs{font-family:var(--mono);font-size:9px;color:var(--text-3);margin-top:5px;letter-spacing:.02em}
+  .w-balls{display:flex;gap:4px;justify-content:center;margin-top:11px}
+  .w-balls .ball{width:20px;height:20px;font-size:8.5px}
+  .w-rail{display:flex;justify-content:center;gap:15px;margin-top:10px;padding-top:9px;border-top:1px solid rgba(148,163,184,.13)}
+  .w-rail div{text-align:center}
+  .w-rail span{display:block;font-size:7.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--text-3)}
+  .w-rail strong{display:block;font-family:var(--mono);font-size:10px;font-weight:600;margin-top:2px}
+
+  .w-mom{display:flex;align-items:center;gap:8px;margin-top:10px;padding:9px 10px;border-radius:14px;background:rgba(201,250,75,.09);border:1px solid rgba(201,250,75,.2);text-align:left}
+  .w-mom .avatar{width:30px;height:30px;border-radius:10px;font-size:9px}
+  .w-mom .k{font-size:6.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--lime);font-weight:700}
+  .w-mom .nm{font-size:9.5px;font-weight:640;margin-top:1px}
+  .w-mom .fig{margin-left:auto;font-family:var(--mono);font-size:10px;font-weight:700}
+
+  /* watch scorecard */
+  .w-innings{display:flex;gap:5px;margin-top:9px}
+  .w-inn{flex:1;padding:5px 2px;border-radius:9px;background:rgba(148,163,184,.09);border:1px solid transparent;font-size:8.5px;font-weight:650;color:var(--text-3);text-align:center;white-space:nowrap}
+  .w-inn.on{background:rgba(255,255,255,.1);color:var(--text);box-shadow:inset 0 0 0 1px rgba(148,163,184,.22)}
+  .w-inn .mono{font-size:8px;margin-left:2px;color:var(--text-2)}
+  .w-modes{display:flex;justify-content:center;gap:18px;margin-top:11px}
+  .w-mode{font-size:8.5px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--text-3);position:relative;padding-bottom:5px}
+  .w-mode.on{color:var(--text)}
+  .w-mode.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;background:var(--lime)}
+  .w-tbl{margin-top:9px;text-align:left}
+  .w-brow{padding:5px 0;border-top:1px solid rgba(148,163,184,.09)}
+  .w-brow:first-child{border-top:none;padding-top:2px}
+  .w-brow .top{display:flex;align-items:baseline;gap:6px}
+  .w-brow .top .nm{flex:1;min-width:0;font-size:10px;font-weight:620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .w-brow .top .nm .star{color:var(--lime);font-size:7px;vertical-align:top;margin-left:1px}
+  .w-brow .top .fig{font-family:var(--mono);font-size:10px;font-weight:700;letter-spacing:-.02em;white-space:nowrap}
+  .w-brow .sub{font-size:7.4px;color:var(--text-3);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .w-total{display:flex;justify-content:space-between;gap:8px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(148,163,184,.2);font-size:8px;color:var(--text-3)}
+  .w-total b{font-family:var(--mono);color:var(--text);font-size:9px;font-weight:700}
+  .w-pp{display:flex;align-items:center;gap:6px;margin-top:8px;padding:6px 9px;border-radius:9px;background:rgba(182,156,255,.07);border:1px solid rgba(182,156,255,.18)}
+  .w-pp .k{font-size:6.5px;letter-spacing:.1em;text-transform:uppercase;color:#B69CFF;font-weight:700}
+  .w-pp .v{margin-left:auto;font-family:var(--mono);font-size:8.5px;color:var(--text-2)}
+  .w-fow{display:flex;gap:4px;margin-top:8px}
+  .w-fow .w{flex:1;font-family:var(--mono);font-size:7px;color:var(--text-3);background:rgba(148,163,184,.08);border:1px solid rgba(148,163,184,.13);padding:4px 3px;border-radius:7px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .w-dots{display:flex;justify-content:center;gap:5px;margin-top:auto;padding-top:8px}
+  .w-dots i{width:4px;height:4px;border-radius:50%;background:rgba(148,163,184,.3);display:block}
+  .w-dots i.on{background:var(--lime);width:11px;border-radius:2px}
+
+  .ambient{background:conic-gradient(from 200deg,#2A2E36,#08090C 30%,#1E2229 55%,#050607 78%,#2A2E36)}
+  .ambient .watch-screen{background:#000;padding:56px 38px}
+  .ambient .w-big-score{color:#fff}
+  .ambient .w-overs,.ambient .w-rail span,.ambient .w-rail strong,.ambient .w-top{color:#B9C0CC}
+  .ambient .w-rail{border-color:rgba(255,255,255,.25)}
+
+  /* ---------- questions ---------- */
+  .q-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:24px}
+  .q{border:1px solid var(--stroke);border-left:2px solid var(--lime);border-radius:14px;padding:14px 16px;background:var(--surface)}
+  .q .n{font-family:var(--mono);font-size:9.5px;color:var(--lime);letter-spacing:.1em}
+  .q h4{font-size:13px;font-weight:640;margin-top:6px;letter-spacing:-.01em}
+  .q p{font-size:12px;color:var(--text-2);line-height:1.55;margin-top:6px}
+  .q .opt{font-size:11.5px;color:var(--text-2);margin-top:8px;padding-left:14px;position:relative;line-height:1.6}
+  .q .opt::before{content:"○";position:absolute;left:0;color:var(--text-3);font-size:9px;top:2px}
+  .q .opt.rec{color:var(--text)}
+  .q .opt.rec::before{content:"●";color:var(--lime)}
+
+  footer{max-width:1320px;margin:0 auto;padding:56px 32px 0;font-size:11.5px;color:var(--text-3);line-height:1.7}
+  footer b{color:var(--text-2);font-weight:600}
+</style>
+</head>
+<body>
+
+<div class="review-bar">
+  <div class="brand-mark"></div>
+  <div class="review-title">Jcricket <span>/ v2 design review</span></div>
+  <div class="review-meta">
+    <span class="tag"><b>Watch first</b> · phone optional</span>
+    <span class="tag">Two independent apps</span>
+    <span class="tag">Real v2 payload · 3 Dec 15:14 UTC</span>
+  </div>
+</div>
+
+<main>
+
+  <!-- ================= DIRECTION ================= -->
+  <section>
+    <div class="eyebrow">01 — Direction</div>
+    <h2>The watch is the product.</h2>
+    <p class="lede">
+      The phone app is a fallback — there are plenty of good phone cricket apps. The watch app is the reason this
+      exists: a score you can read in half a second on a 41&nbsp;mm screen, while your hands are busy. So the watch
+      is designed first and gets the <b>full feature set</b>, including a real scorecard. The phone inherits the same
+      design language but is not the reference.
+    </p>
+
+    <div class="callout">
+      <div class="ic">A</div>
+      <p><b>Two independent apps, one API.</b> Each app talks to the Worker directly — no phone relay, no pairing, no
+      hand-off ("open scorecard on phone" is gone). Each has its own launcher, navigation and screens; `:core` is a
+      shared <i>library</i> of v2 models and endpoints, not a runtime connection. Install either one alone and it is complete.</p>
+    </div>
+
+    <table class="parity">
+      <tr><th>Screen / capability</th><th class="c">Watch</th><th class="c">Phone</th><th>Notes</th></tr>
+      <tr class="watch"><td>Match list, live scores</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="why">Watch: 2 cards visible, 30 s beat</td></tr>
+      <tr class="watch"><td>Live match summary</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="why">Score, over, batters, partnership</td></tr>
+      <tr class="watch"><td><b>Scorecard</b></td><td class="c yes">✓</td><td class="c yes">✓</td><td class="why">Watch: batting / bowling, one innings at a time</td></tr>
+      <tr><td>Commentary</td><td class="c no">—</td><td class="c yes">✓</td><td class="why">Paragraph text does not work at wrist size</td></tr>
+      <tr><td>Result + Player of the Match</td><td class="c yes">✓</td><td class="c yes">✓</td><td class="why">Award comes from the same hub call</td></tr>
+      <tr><td>Filters, sections</td><td class="c no">—</td><td class="c yes">✓</td><td class="why">Watch scrolls one list; phone has Live/Upcoming/Results</td></tr>
+    </table>
+
+    <div class="principles">
+      <div class="principle"><div class="idx">P1</div><h3>Wrist-first, not wrist-sized</h3><p>Design at 372–416 px, inside the round safe area. If it only works on the phone, it is not finished.</p></div>
+      <div class="principle"><div class="idx">P2</div><h3>One hero number</h3><p>46sp mono on the phone, 40sp on the watch. Team names are labels, not content.</p></div>
+      <div class="principle"><div class="idx">P3</div><h3>Render the API</h3><p><span class="mono">66/2 (9.2)</span> is <span class="mono">display</span>. Declarations, follow-ons and margins arrive pre-formatted.</p></div>
+      <div class="principle"><div class="idx">P4</div><h3>Colour means state</h3><p>Lime = now, coral = wicket, green = winner. Nothing else is coloured.</p></div>
+    </div>
+
+    <div class="token-grid">
+      <div class="swatch"><div class="chip" style="background:#070C16"></div><div class="name">Canvas</div><div class="hex">#070C16</div><div class="use">Both apps. Watch drops the glow to save pixels.</div></div>
+      <div class="swatch"><div class="chip" style="background:linear-gradient(160deg,#1D2A40,#0D1421)"></div><div class="name">Surface</div><div class="hex">#151F31 → #0D1421</div><div class="use">Cards, gradient + 1px hairline.</div></div>
+      <div class="swatch"><div class="chip" style="background:#C9FA4B"></div><div class="name">Signal lime</div><div class="hex">#C9FA4B</div><div class="use">Active tab, striker, CTA, live badge.</div></div>
+      <div class="swatch"><div class="chip" style="background:#FF4D6D"></div><div class="name">Live / wicket</div><div class="hex">#FF4D6D</div><div class="use">Live dot, W badges, wicket strip.</div></div>
+      <div class="swatch"><div class="chip" style="background:#3DDC97"></div><div class="name">Result / won</div><div class="hex">#3DDC97</div><div class="use">Verdict text and winner mark.</div></div>
+      <div class="swatch"><div class="chip" style="background:#FFB020"></div><div class="name">Formats</div><div class="hex">#FFB020 · #4CC9F0 · #B69CFF</div><div class="use">T20 / ODI / Test chips only.</div></div>
+    </div>
+  </section>
+
+  <!-- ================= WATCH ================= -->
+  <section>
+    <div class="eyebrow">02 — Watch app (primary)</div>
+    <h2>Six screens, no phone required.</h2>
+    <p class="lede">
+      List → match → swipe between <b>summary</b> and <b>scorecard</b> → result. The two-page pager replaces tabs:
+      one horizontal swipe, dots at the bottom, vertical scroll inside each page. Scorecard is a first-class screen,
+      not a link to the phone.
+    </p>
+
+    <div class="watch-row">
+
+      <!-- W1 LIST -->
+      <div class="frame wide">
+        <div class="watch"><div class="watch-screen">
+          <div class="w-top"><span class="live">●</span> Live scores</div>
+          <div style="margin-top:11px;display:flex;flex-direction:column;gap:8px">
+            <div class="w-card" style="border-color:rgba(255,77,109,.3);background:linear-gradient(150deg,rgba(255,77,109,.09),rgba(20,31,49,.8))">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                <div class="w-series">ILT20 · 17th Match</div>
+                <span class="pill pill-live" style="font-size:7px;padding:2px 6px"><span class="dot" style="width:4px;height:4px"></span>Live</span>
+              </div>
+              <div class="w-teams">
+                <div class="w-team"><span class="nm">GG</span><span class="sc">66/2</span></div>
+                <div class="w-team dim"><span class="nm">ADKR</span><span class="sc">—</span></div>
+              </div>
+              <div class="w-status">9.2 ov · CRR 7.07 · Kalyan 27*</div>
+            </div>
+
+            <div class="w-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                <div class="w-series">SA tour of Ban · 2nd ODI</div>
+                <span class="pill pill-fmt fmt-odi" style="font-size:7px;padding:2px 6px">ODI</span>
+              </div>
+              <div class="w-teams">
+                <div class="w-team dim"><span class="nm">RSA</span><span class="sc">—</span></div>
+                <div class="w-team dim"><span class="nm">BAN</span><span class="sc">—</span></div>
+              </div>
+              <div class="w-status">Fri 04 Dec · 11:30 GMT</div>
+            </div>
+
+            <div class="w-card">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                <div class="w-series">WBBL · Final</div>
+                <span class="pill pill-done" style="font-size:7px;padding:2px 6px">Done</span>
+              </div>
+              <div class="w-teams">
+                <div class="w-team"><span class="nm">PRSW</span><span class="sc">199/2</span></div>
+                <div class="w-team dim"><span class="nm">BRHW</span><span class="sc">199/6</span></div>
+              </div>
+              <div class="w-status" style="color:var(--win)">Tied · PRSW won super over</div>
+            </div>
+          </div>
+        </div></div>
+        <div class="frame-cap">
+          <div class="num">W1 · LIST</div>
+          <h3>Live, upcoming and finished in one scroll</h3>
+          <p>No filter chips on a 41 mm screen — the live match sorts first, then upcoming, then results. Fixed 30 s beat, suspended in ambient. Tap opens the match; swipe up at the top of the list refreshes.</p>
+          <div class="fields"><code>GET /v2/matches</code><code>shortStatus</code><code>startTimeText</code><code>isBatting</code></div>
+        </div>
+      </div>
+
+      <!-- W2 LIVE SUMMARY -->
+      <div class="frame wide">
+        <div class="watch"><div class="watch-screen">
+          <div class="w-top"><span class="live">●</span> GG batting</div>
+          <div class="w-big-score">66<span style="color:var(--text-3);font-size:28px">/</span><span class="wk">2</span></div>
+          <div class="w-overs">9.2 OV · CRR 7.07</div>
+          <div class="w-balls">
+            <span class="ball">2</span><span class="ball">1</span><span class="ball four">4</span>
+            <span class="ball">1</span><span class="ball dot">0</span><span class="ball four">4</span>
+          </div>
+          <div class="w-rail">
+            <div><span>P'ship</span><strong>23 (16)</strong></div>
+            <div><span>Klaasen</span><strong>9* (8)</strong></div>
+            <div><span>Last wkt</span><strong>43/2</strong></div>
+          </div>
+          <div style="font-size:8.5px;color:var(--text-3);margin-top:9px">Zadran b Russell 26(24)</div>
+          <div class="w-dots"><i class="on"></i><i></i></div>
+        </div></div>
+        <div class="frame-cap">
+          <div class="num">W2 · SUMMARY</div>
+          <h3>Score, this over, three facts</h3>
+          <p>Hub read once, then <span class="mono">/live</span> every 10 s while awake. Dots at the bottom mean “there is a second page” — swipe left for the scorecard, which is the only navigation the watch needs.</p>
+          <div class="fields"><code>live.score.display</code><code>live.recentBalls</code><code>live.batsmen.striker</code><code>live.partnership</code></div>
+        </div>
+      </div>
+
+      <!-- W3 SCORECARD BATTING -->
+      <div class="frame wide">
+        <div class="watch"><div class="watch-screen compact">
+          <div class="w-top">Scorecard</div>
+          <div class="w-innings">
+            <div class="w-inn on">GG <span class="mono">66/2</span></div>
+            <div class="w-inn">ADKR <span class="mono">—</span></div>
+          </div>
+          <div class="w-modes"><div class="w-mode on">Batting</div><div class="w-mode">Bowling</div></div>
+
+          <div class="w-tbl">
+            <div class="w-brow">
+              <div class="top"><div class="nm">Rahmanullah Gurbaz</div><div class="fig">0 (2)</div></div>
+              <div class="sub">c Russell b Holder · SR 0.0</div>
+            </div>
+            <div class="w-brow">
+              <div class="top"><div class="nm">Ibrahim Zadran</div><div class="fig">26 (24)</div></div>
+              <div class="sub">b Russell · SR 108.3</div>
+            </div>
+            <div class="w-brow">
+              <div class="top"><div class="nm">Sagar Kalyan<span class="star">●</span></div><div class="fig">27 (20)</div></div>
+              <div class="sub">not out · SR 135.0 · 2×4 1×6</div>
+            </div>
+            <div class="w-brow">
+              <div class="top"><div class="nm">Heinrich Klaasen<span class="star">●</span></div><div class="fig">9 (8)</div></div>
+              <div class="sub">not out · SR 112.5 · 1×4</div>
+            </div>
+          </div>
+
+          <div class="w-total"><span>Extras <span style="color:var(--text-3)">lb 2, w 2</span></span><b>4</b></div>
+          <div class="w-total" style="margin-top:0;border-top:none;padding-top:2px"><span style="color:var(--text-2)">Total · 9.2 ov</span><b>66/2</b></div>
+
+          <div class="w-dots"><i></i><i class="on"></i></div>
+        </div></div>
+        <div class="frame-cap">
+          <div class="num">W3 · SCORECARD · BATTING</div>
+          <h3>Two lines per batter, four columns of meaning</h3>
+          <p>At wrist width a six-column table is illegible, so the row is split: <span class="mono">runs (balls)</span> stays right-aligned and tabular, while dismissal, strike rate and boundaries become the muted second line. Innings and Batting/Bowling are one tap each; the rest scrolls under a scaling header.</p>
+          <div class="fields"><code>innings[].batting[]</code><code>dismissalText</code><code>strikeRate</code><code>fours/sixes</code><code>extras.text</code></div>
+        </div>
+      </div>
+
+      <!-- W4 SCORECARD BOWLING -->
+      <div class="frame wide">
+        <div class="watch"><div class="watch-screen compact">
+          <div class="w-top">Scorecard</div>
+          <div class="w-innings">
+            <div class="w-inn on">GG <span class="mono">66/2</span></div>
+            <div class="w-inn">ADKR <span class="mono">—</span></div>
+          </div>
+          <div class="w-modes"><div class="w-mode">Batting</div><div class="w-mode on">Bowling</div></div>
+
+          <div class="w-tbl">
+            <div class="w-brow">
+              <div class="top"><div class="nm">Jason Holder</div><div class="fig">1–14</div></div>
+              <div class="sub">2 ov · 0 maidens · econ 7.00</div>
+            </div>
+            <div class="w-brow">
+              <div class="top"><div class="nm">Abdullah Tarakhail</div><div class="fig">0–12</div></div>
+              <div class="sub">1 ov · 0 maidens · econ 12.00</div>
+            </div>
+            <div class="w-brow">
+              <div class="top"><div class="nm">Usman Tariq<span class="star">●</span></div><div class="fig">0–0</div></div>
+              <div class="sub">0 ov · econ 0.00</div>
+            </div>
+          </div>
+
+          <div class="w-pp"><span class="k">Powerplay</span><span class="v">0.1–6 · 42 runs</span></div>
+
+          <div class="w-fow">
+            <div class="w">1 · 0/1 · 0.2</div>
+            <div class="w">2 · 43/2 · 6.2</div>
+          </div>
+
+          <div class="w-total"><span style="color:var(--text-2)">Yet to bat</span><b style="font-family:var(--sans);font-weight:500;font-size:7.5px;color:var(--text-3)">Livingstone, Miller +5</b></div>
+
+          <div class="w-dots"><i></i><i class="on"></i></div>
+        </div></div>
+        <div class="frame-cap">
+          <div class="num">W4 · SCORECARD · BOWLING</div>
+          <h3>Figures as wickets–runs, detail underneath</h3>
+          <p>Bowling uses the same row grammar: <span class="mono">W–R</span> is the figure you look for, overs and economy are context. Powerplay and fall of wickets are chips, and the did-not-bat list collapses to a count so the wrist never shows a wall of names.</p>
+          <div class="fields"><code>innings[].bowling[]</code><code>economy</code><code>powerplay[]</code><code>fallOfWickets[]</code><code>didNotBat[]</code></div>
+        </div>
+      </div>
+
+      <!-- W5 RESULT -->
+      <div class="frame wide">
+        <div class="watch"><div class="watch-screen">
+          <div class="w-top">Result</div>
+          <div style="font-size:11px;font-weight:640;color:var(--win);line-height:1.4;margin-top:9px;letter-spacing:-.01em">Tied · PRSW won the super over</div>
+          <div class="w-teams" style="margin-top:9px;gap:6px">
+            <div class="w-team"><span class="nm">PRSW</span><span class="sc">199/2</span></div>
+            <div class="w-team dim"><span class="nm">BRHW</span><span class="sc">199/6</span></div>
+          </div>
+          <div class="w-mom">
+            <div class="avatar">BM<img src="https://cricket-scores.jayanthbharadwajm.workers.dev/v2/player-icon/1005196/beth-mooney" alt=""></div>
+            <div>
+              <div class="k">Player of the match</div>
+              <div class="nm">Beth Mooney</div>
+            </div>
+            <div class="fig">100*<span style="font-size:7px;color:var(--text-3);font-weight:500">(55)</span></div>
+          </div>
+          <div class="w-dots"><i class="on"></i><i></i></div>
+        </div></div>
+        <div class="frame-cap">
+          <div class="num">W5 · RESULT</div>
+          <h3>Verdict, scores, award — then swipe for the card</h3>
+          <p>No extra call: <span class="mono">playerOfMatch</span> is in the hub the watch already reads. Polling stops on COMPLETE, with the single ~60 s re-read if the award is still empty. Swipe left for the full scorecard of the finished match.</p>
+          <div class="fields"><code>result.text</code><code>playerOfMatch[].batting</code><code>.faceImageUrl</code></div>
+        </div>
+      </div>
+
+      <!-- W6 AMBIENT -->
+      <div class="frame wide">
+        <div class="watch ambient"><div class="watch-screen">
+          <div class="w-top" style="color:#8A94A6">GG batting</div>
+          <div class="w-big-score">66<span style="color:#8A94A6;font-size:28px">/</span><span class="wk" style="color:#8A94A6">2</span></div>
+          <div class="w-overs">9.2 OV · CRR 7.07</div>
+          <div class="w-rail">
+            <div><span>P'ship</span><strong>23 (16)</strong></div>
+            <div><span>Klaasen</span><strong>9* (8)</strong></div>
+          </div>
+        </div></div>
+        <div class="frame-cap">
+          <div class="num">W6 · AMBIENT</div>
+          <h3>Monochrome, no polling, no dots</h3>
+          <p>Ambient keeps the score and the two facts that matter, drops colour and navigation, and suspends polling until the wrist comes back up. This is the state the watch spends most of a match in.</p>
+          <div class="fields"><code>isAmbient</code><code>AmbientLifecycleObserver</code></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ================= PHONE ================= -->
+  <section>
+    <div class="eyebrow">03 — Phone app (secondary)</div>
+    <h2>Same language, more room.</h2>
+    <p class="lede">
+      The phone is where you go when you want to read — fuller tables, commentary, filters. It shares tokens and
+      components with the watch but nothing at runtime, and it can ship later without blocking the watch.
+    </p>
+
+    <div class="frames">
+
+      <!-- P1 HOME -->
+      <div class="frame">
+        <div class="phone"><div class="screen">
+          <div class="island"></div>
+          <div class="statusbar"><span>9:41</span><div class="sb-icons"><div class="sb-bars"><i></i><i></i><i></i><i></i></div><div class="sb-batt"></div></div></div>
+
+          <div class="appbar home">
+            <div class="brand-mark" style="width:22px;height:22px;margin-top:4px"></div>
+            <div class="ab-title" style="justify-content:center">
+              <div class="l2" style="font-size:19px;letter-spacing:-.02em">Matches</div>
+              <div class="l1" style="margin-top:1px">6 featured · updated 12s ago</div>
+            </div>
+            <div class="icon-btn" style="margin-top:1px"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></div>
+          </div>
+
+          <div class="content">
+            <div class="chips">
+              <div class="fchip on">All<span class="n">6</span></div>
+              <div class="fchip">Live<span class="n">1</span></div>
+              <div class="fchip">Upcoming<span class="n">3</span></div>
+              <div class="fchip">Results<span class="n">2</span></div>
+            </div>
+
+            <div class="hero-live">
+              <div class="hero-top">
+                <div class="series">International League T20 2026</div>
+                <div style="display:flex;gap:5px;align-items:center">
+                  <span class="pill pill-fmt fmt-t20">T20</span>
+                  <span class="pill pill-live"><span class="dot"></span>Live</span>
+                </div>
+              </div>
+              <div class="hero-sub"><span>17th Match</span><span>·</span><span>Dubai</span></div>
+
+              <div class="team-row">
+                <div class="monogram" style="--tone:#2DD4BF">GG</div>
+                <div class="team-name">
+                  <div class="nm">Gulf Giants</div>
+                  <div class="full">Batting</div>
+                </div>
+                <div class="team-score"><div class="s">66/2</div><div class="o">(9.2 ov)</div></div>
+              </div>
+              <div class="team-row dim">
+                <div class="monogram" style="--tone:#F0B429">ADKR</div>
+                <div class="team-name">
+                  <div class="nm">Abu Dhabi Knight Riders</div>
+                  <div class="full">Yet to bat</div>
+                </div>
+                <div class="team-score"><div class="s">—</div><div class="o">&nbsp;</div></div>
+              </div>
+
+              <div class="stat-rail">
+                <div><span>Run rate</span><strong>7.07</strong></div>
+                <div><span>Partnership</span><strong>23 (16)</strong></div>
+                <div><span>Last wkt</span><strong>43/2</strong></div>
+              </div>
+            </div>
+
+            <div class="section-head"><div class="t">Upcoming <em>3</em></div><div class="a">Tomorrow</div></div>
+
+            <div class="row-item">
+              <div class="ri-main">
+                <div class="ri-series">Bangladesh tour of South Africa</div>
+                <div class="ri-teams">South Africa <span style="color:var(--text-3)">vs</span> Bangladesh</div>
+                <div class="ri-meta">Fri 04 Dec · 11:30 GMT</div>
+              </div>
+              <div class="ri-right"><span class="pill pill-fmt fmt-odi">ODI</span><span class="pill pill-soon">2nd ODI</span></div>
+            </div>
+
+            <div class="row-item">
+              <div class="ri-main">
+                <div class="ri-series">Syed Mushtaq Ali Trophy Elite</div>
+                <div class="ri-teams">Baroda <span style="color:var(--text-3)">vs</span> Vidarbha</div>
+                <div class="ri-meta">Fri 04 Dec · 05:30 GMT</div>
+              </div>
+              <div class="ri-right"><span class="pill pill-fmt fmt-t20">T20</span></div>
+            </div>
+
+            <div class="section-head"><div class="t">Results <em>2</em></div><div class="a">Today</div></div>
+
+            <div class="row-item">
+              <div class="ri-main">
+                <div class="ri-series">Womens Big Bash League 2026</div>
+                <div class="ri-teams">PRSW <span class="mono" style="font-size:11px;color:var(--text-2)">199/2</span> · BRHW <span class="mono" style="font-size:11px;color:var(--text-2)">199/6</span></div>
+                <div class="ri-res">Match tied · PRSW won the super over</div>
+              </div>
+              <div class="ri-right"><span class="pill pill-fmt fmt-t20">T20</span></div>
+            </div>
+
+            <div class="row-item">
+              <div class="ri-main">
+                <div class="ri-series">England tour of Australia</div>
+                <div class="ri-teams">AUS <span class="mono" style="font-size:11px;color:var(--text-2)">164/10</span> · ENG <span class="mono" style="font-size:11px;color:var(--text-2)">131/10</span></div>
+                <div class="ri-res">Australia won by 33 runs</div>
+              </div>
+              <div class="ri-right"><span class="pill pill-fmt fmt-t20">T20</span></div>
+            </div>
+          </div>
+          <div class="home-ind"></div>
+        </div></div>
+        <div class="frame-cap">
+          <div class="num">P1 · HOME</div>
+          <h3>The list, with a featured live card</h3>
+          <p>One live match gets the hero treatment; everything else is a compact row, so six matches fit without a long scroll. Fixed 30 s poll, with the age of the data in the header.</p>
+          <div class="fields"><code>teams[].display</code><code>live.partnership</code><code>stateLabel</code><code>result.text</code></div>
+        </div>
+      </div>
+
+      <!-- P2 LIVE -->
+      <div class="frame">
+        <div class="phone"><div class="screen">
+          <div class="island"></div>
+          <div class="statusbar"><span>9:41</span><div class="sb-icons"><div class="sb-bars"><i></i><i></i><i></i><i></i></div><div class="sb-batt"></div></div></div>
+
+          <div class="appbar">
+            <div class="icon-btn"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="ab-title">
+              <div class="l1">International League T20 · 17th Match</div>
+              <div class="l2">GG vs ADKR</div>
+            </div>
+            <span class="pill pill-live"><span class="dot"></span>Live</span>
+          </div>
+
+          <div class="content">
+            <div class="hero-score">
+              <div class="hs-top">
+                <div class="hs-team"><span class="bat-dot"></span>GULF GIANTS · 1ST INNINGS</div>
+                <span class="mono" style="font-size:8.5px;color:var(--text-3)">updated 4s</span>
+              </div>
+              <div class="hs-score">
+                <div class="runs">66<span style="color:var(--text-3);font-size:34px">/</span><span class="wk">2</span></div>
+                <div class="side">9.2 ov<br>CRR 7.07</div>
+              </div>
+              <div class="hs-other">
+                <div class="monogram sm" style="--tone:#F0B429">ADKR</div>
+                <span class="nm">Abu Dhabi Knight Riders</span>
+                <span class="sc">yet to bat</span>
+              </div>
+            </div>
+
+            <div class="over-strip">
+              <span class="lbl">This over</span>
+              <span class="ball">2</span><span class="ball">1</span><span class="ball four">4</span>
+              <span class="ball">1</span><span class="ball dot">0</span><span class="ball four">4</span>
+              <span class="tail">O9 · 12 runs</span>
+            </div>
+
+            <div class="data-card">
+              <div class="dc-head"><div class="dc-title">Batting</div><div class="dc-note">P'ship 23 (16)</div></div>
+              <table class="tbl">
+                <tr><th></th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>
+                <tr><td class="name">Sagar Kalyan</td><td class="num">27</td><td class="num dim">20</td><td class="num dim">2</td><td class="num dim">1</td><td class="num dim">135.0</td></tr>
+                <tr><td class="name">Heinrich Klaasen<span class="star">●</span></td><td class="num">9</td><td class="num dim">8</td><td class="num dim">1</td><td class="num dim">0</td><td class="num dim">112.5</td></tr>
+              </table>
+            </div>
+
+            <div class="data-card">
+              <div class="dc-head"><div class="dc-title">Bowling</div><div class="dc-note">ADKR</div></div>
+              <table class="tbl">
+                <tr><th></th><th>O</th><th>R</th><th>W</th><th>ECON</th></tr>
+                <tr><td class="name">Abdullah Tarakhail</td><td class="num dim">1</td><td class="num dim">12</td><td class="num dim">0</td><td class="num dim">12.00</td></tr>
+                <tr><td class="name">Usman Tariq<span class="star">●</span></td><td class="num dim">0</td><td class="num dim">0</td><td class="num dim">0</td><td class="num dim">0.00</td></tr>
+              </table>
+            </div>
+
+            <div class="wkt-strip">
+              <div class="w">W</div>
+              <div class="txt"><b>Ibrahim Zadran</b> b Andre Russell · 26(24)<br>2nd wicket · 43/2 in 6.2 ov</div>
+            </div>
+
+            <div class="data-card" style="padding-bottom:10px">
+              <div class="dc-head"><div class="dc-title">Match</div><div class="dc-note">17th match</div></div>
+              <div style="display:grid;grid-template-columns:52px 1fr;gap:6px 8px;font-size:9.6px;color:var(--text-3);padding-bottom:3px;line-height:1.35">
+                <span>Venue</span><span style="color:var(--text-2)">Dubai International Cricket Stadium</span>
+                <span>Start</span><span style="color:var(--text-2)">03 Dec 2026, 08:00 PM IST</span>
+                <span>Format</span><span style="color:var(--text-2)">T20 · league · Dubai</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="tabbar">
+            <div class="tab on">Live</div>
+            <div class="tab">Scorecard</div>
+            <div class="tab">Commentary</div>
+          </div>
+          <div class="home-ind"></div>
+        </div></div>
+        <div class="frame-cap">
+          <div class="num">P2 · MATCH · LIVE</div>
+          <h3>Hero score, then only what changes</h3>
+          <p>Hub once on open, <span class="mono">/live</span> every 10 s while <span class="mono">isLive</span>. Same data as the watch, with room for full tables and a match-info card.</p>
+          <div class="fields"><code>live.batsmen</code><code>live.bowlers</code><code>live.recentBalls</code><code>live.lastWicket</code></div>
+        </div>
+      </div>
+
+      <!-- P3 SCORECARD -->
+      <div class="frame">
+        <div class="phone"><div class="screen">
+          <div class="island"></div>
+          <div class="statusbar"><span>9:41</span><div class="sb-icons"><div class="sb-bars"><i></i><i></i><i></i><i></i></div><div class="sb-batt"></div></div></div>
+
+          <div class="appbar">
+            <div class="icon-btn"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="ab-title">
+              <div class="l1">International League T20 · 17th Match</div>
+              <div class="l2">Scorecard</div>
+            </div>
+            <span class="pill pill-live"><span class="dot"></span>Live</span>
+          </div>
+
+          <div class="content" style="gap:11px">
+            <div class="innings-switch">
+              <div class="isw on">GG <span class="mono">66/2</span></div>
+              <div class="isw">ADKR <span class="mono">—</span></div>
+            </div>
+
+            <div class="mini-head">
+              <div class="monogram sm" style="--tone:#2DD4BF">GG</div>
+              <div>
+                <div style="font-size:11.5px;font-weight:600">Gulf Giants</div>
+                <div style="font-size:9px;color:var(--text-3);margin-top:1px">1st innings · batting</div>
+              </div>
+              <div class="sc"><div class="v">66/2</div><div class="m">9.2 ov · RR 7.07</div></div>
+            </div>
+
+            <div class="data-card" style="padding-bottom:9px">
+              <div class="dc-head"><div class="dc-title">Batting</div><div class="dc-note">R B 4s 6s SR</div></div>
+              <table class="tbl">
+                <tr><td class="name">Rahmanullah Gurbaz <span style="font-size:8px;color:var(--text-3)">†</span></td><td class="num">0</td><td class="num dim">2</td><td class="num dim">0</td><td class="num dim">0</td><td class="num dim">0.00</td></tr>
+                <tr class="sub"><td class="name" colspan="6">c Russell b Holder</td></tr>
+                <tr><td class="name">Ibrahim Zadran</td><td class="num">26</td><td class="num dim">24</td><td class="num dim">2</td><td class="num dim">1</td><td class="num dim">108.3</td></tr>
+                <tr class="sub"><td class="name" colspan="6">b Russell</td></tr>
+                <tr><td class="name">Sagar Kalyan<span class="star">●</span></td><td class="num">27</td><td class="num dim">20</td><td class="num dim">2</td><td class="num dim">1</td><td class="num dim">135.0</td></tr>
+                <tr><td class="name">Heinrich Klaasen<span class="star">●</span></td><td class="num">9</td><td class="num dim">8</td><td class="num dim">1</td><td class="num dim">0</td><td class="num dim">112.5</td></tr>
+              </table>
+              <div class="totals"><div class="l">Extras <span style="color:var(--text-3);font-weight:400">lb 2, w 2</span></div><div class="r">4</div></div>
+              <div class="totals" style="border-top:none;padding-top:2px"><div class="l" style="color:var(--text)">Total</div><div class="r">66/2 <span style="color:var(--text-3);font-weight:500;font-size:9.5px">(9.2)</span></div></div>
+              <div style="font-size:8.5px;color:var(--text-3);padding:3px 0 2px">Yet to bat: Livingstone, Miller, Wiese, Hosein, Joseph, Razzaq, Shamsi</div>
+            </div>
+
+            <div class="data-card" style="padding-bottom:9px">
+              <div class="dc-head"><div class="dc-title">Bowling</div><div class="dc-note">O R W ECON</div></div>
+              <table class="tbl">
+                <tr><td class="name">Jason Holder</td><td class="num dim">2</td><td class="num dim">14</td><td class="num">1</td><td class="num dim">7.00</td></tr>
+                <tr><td class="name">Abdullah Tarakhail</td><td class="num dim">1</td><td class="num dim">12</td><td class="num dim">0</td><td class="num dim">12.00</td></tr>
+                <tr><td class="name">Usman Tariq<span class="star">●</span></td><td class="num dim">0</td><td class="num dim">0</td><td class="num dim">0</td><td class="num dim">0.00</td></tr>
+              </table>
+            </div>
+
+            <div class="data-card" style="padding-bottom:11px">
+              <div class="dc-head"><div class="dc-title">Fall of wickets</div><div class="dc-note">PP 0.1–6 · 42 runs</div></div>
+              <div class="fow">
+                <span class="w">1 · 0/1 · Gurbaz (0.2)</span>
+                <span class="w">2 · 43/2 · Zadran (6.2)</span>
+              </div>
+              <table class="tbl" style="margin-top:8px">
+                <tr><th>Partnerships</th><th>Runs</th></tr>
+                <tr><td class="name">1st · Gurbaz &amp; Zadran</td><td class="num dim">0 (2)</td></tr>
+                <tr><td class="name">2nd · Kalyan &amp; Zadran</td><td class="num dim">43 (36)</td></tr>
+                <tr><td class="name">3rd · Kalyan &amp; Klaasen<span class="star">●</span></td><td class="num">23 (16)</td></tr>
+              </table>
+            </div>
+          </div>
+
+          <div class="tabbar">
+            <div class="tab">Live</div>
+            <div class="tab on">Scorecard</div>
+            <div class="tab">Commentary</div>
+          </div>
+          <div class="home-ind"></div>
+        </div></div>
+        <div class="frame-cap">
+          <div class="num">P3 · SCORECARD TAB</div>
+          <h3>Full tables, same numbers as the wrist</h3>
+          <p>Six columns fit here, so dismissal gets its own muted line and partnerships appear. Reloaded only when <span class="mono">live.inningsId</span> changes.</p>
+          <div class="fields"><code>innings[].batting[]</code><code>extras.text</code><code>partnerships[]</code><code>powerplay[]</code></div>
+        </div>
+      </div>
+
+      <!-- P4 COMMENTARY -->
+      <div class="frame">
+        <div class="phone"><div class="screen">
+          <div class="island"></div>
+          <div class="statusbar"><span>9:41</span><div class="sb-icons"><div class="sb-bars"><i></i><i></i><i></i><i></i></div><div class="sb-batt"></div></div></div>
+
+          <div class="appbar">
+            <div class="icon-btn"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="ab-title">
+              <div class="l1">International League T20 · 17th Match</div>
+              <div class="l2">Commentary</div>
+            </div>
+            <span class="pill pill-live"><span class="dot"></span>Live</span>
+          </div>
+
+          <div class="content" style="gap:9px">
+            <div class="mini-head" style="padding:10px 12px">
+              <div class="monogram sm" style="--tone:#2DD4BF">GG</div>
+              <div>
+                <div style="font-size:11px;font-weight:600">1st innings</div>
+                <div style="font-size:8.8px;color:var(--text-3);margin-top:1px">Newest first · refresh 10s</div>
+              </div>
+              <div class="sc"><div class="v" style="font-size:15px">66/2</div><div class="m">9.2 ov</div></div>
+            </div>
+
+            <div class="over-block">
+              <div class="ob-head">
+                <span class="n">OVER 9</span><span class="r">12 runs</span><span class="sc">66/2</span>
+              </div>
+              <div style="display:flex;gap:5px;padding:9px 12px;flex-wrap:wrap;border-top:1px solid rgba(148,163,184,.07)">
+                <span class="ball" style="width:20px;height:20px;font-size:9px">2</span>
+                <span class="ball" style="width:20px;height:20px;font-size:9px">1</span>
+                <span class="ball four" style="width:20px;height:20px;font-size:9px">4</span>
+                <span class="ball" style="width:20px;height:20px;font-size:9px">1</span>
+                <span class="ball dot" style="width:20px;height:20px;font-size:9px">0</span>
+                <span class="ball four" style="width:20px;height:20px;font-size:9px">4</span>
+                <span style="margin-left:auto;font-size:8.5px;color:var(--text-3);align-self:center">Kalyan 27(20) · Klaasen 9(8)</span>
+              </div>
+              <div class="ball-row">
+                <div class="lab">9.2</div>
+                <div class="txt">Usman Tariq to Heinrich Klaasen, no run</div>
+                <div><div class="obadge">•</div></div>
+              </div>
+              <div class="ball-row">
+                <div class="lab">9.1</div>
+                <div class="txt">Usman Tariq to Heinrich Klaasen, no run, quicker on the stumps, Klaasen backs away to cut to the right of cover</div>
+                <div><div class="obadge">•</div></div>
+              </div>
+              <div class="info-row">
+                <div class="k">INFO</div>
+                <div class="txt">Usman Tariq, right-arm off break, comes into the attack</div>
+              </div>
+            </div>
+
+            <div class="info-row" style="border:1px solid var(--stroke);border-radius:14px;background:rgba(15,23,37,.72);padding:10px 12px">
+              <div class="k">INFO</div>
+              <div class="txt">Time-out! Both openers gone for the Giants, but they have hitters down to number eleven, so considering the surface one would feel that the game is still in the balance.</div>
+            </div>
+
+            <div class="over-block">
+              <div class="ob-head">
+                <span class="n" style="color:var(--live)">OVER 6</span><span class="r">9 runs · 1 wicket</span><span class="sc">43/2</span>
+              </div>
+              <div class="ball-row">
+                <div class="lab">6.2</div>
+                <div class="txt"><b>Andre Russell to Ibrahim Zadran, out bowled!</b> Zadran 26(24) — Giants lose their second.</div>
+                <div><div class="obadge w">W</div></div>
+              </div>
+              <div class="ball-row">
+                <div class="lab">6.1</div>
+                <div class="txt">Andre Russell to Ibrahim Zadran, <b>FOUR</b>, short and wide, cut hard past point</div>
+                <div><div class="obadge four">4</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tabbar">
+            <div class="tab">Live</div>
+            <div class="tab">Scorecard</div>
+            <div class="tab on">Commentary</div>
+          </div>
+          <div class="home-ind"></div>
+        </div></div>
+        <div class="frame-cap">
+          <div class="num">P4 · COMMENTARY TAB</div>
+          <h3>Phone-only, because it is reading</h3>
+          <p>OVER is a divider carrying the over summary; BALL rows get a mono label and an outcome badge; INFO is italic annotation. Newest first, 10 s poll while visible, de-duped by <span class="mono">id</span>.</p>
+          <div class="fields"><code>entries[].type</code><code>outcome</code><code>summaryText</code><code>tags[]</code></div>
+        </div>
+      </div>
+
+      <!-- P5 RESULT -->
+      <div class="frame">
+        <div class="phone"><div class="screen">
+          <div class="island"></div>
+          <div class="statusbar"><span>9:41</span><div class="sb-icons"><div class="sb-bars"><i></i><i></i><i></i><i></i></div><div class="sb-batt"></div></div></div>
+
+          <div class="appbar">
+            <div class="icon-btn"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></div>
+            <div class="ab-title">
+              <div class="l1">Womens Big Bash League 2026</div>
+              <div class="l2">PRSW vs BRHW</div>
+            </div>
+            <span class="pill pill-done">Result</span>
+          </div>
+
+          <div class="content" style="gap:11px">
+            <div class="result-hero">
+              <div class="rh-series">Final · Perth Stadium</div>
+              <div class="rh-verdict">Match tied — Perth Scorchers Women won the super over</div>
+              <div class="rh-teams">
+                <div class="rh-team">
+                  <div class="monogram sm" style="--tone:#F97316">PRSW</div>
+                  <div class="nm">Perth Scorchers Women<span class="win-mark">WON</span></div>
+                  <div class="sc">199/2</div>
+                </div>
+                <div class="rh-team lose">
+                  <div class="monogram sm" style="--tone:#E0409B">BRHW</div>
+                  <div class="nm">Brisbane Heat Women</div>
+                  <div class="sc">199/6</div>
+                </div>
+              </div>
+              <div class="meta-lines">
+                Brisbane Heat Women won the toss and elected to bowl<br>
+                Both innings 20 overs · 9.95 rpo
+              </div>
+            </div>
+
+            <div class="mom">
+              <div class="avatar">BM<img src="https://cricket-scores.jayanthbharadwajm.workers.dev/v2/player-icon/1005196/beth-mooney" alt=""></div>
+              <div class="who">
+                <div class="k">Player of the match</div>
+                <div class="nm">Beth Mooney</div>
+                <div class="tm">Perth Scorchers Women</div>
+              </div>
+              <div class="fig">100*<span style="font-size:9px;color:var(--text-3);font-weight:500">(55)</span></div>
+            </div>
+
+            <div class="section-head" style="margin-top:2px"><div class="t">Innings</div><div class="a">2</div></div>
+            <div class="innings-list">
+              <div class="inn-row">
+                <div class="monogram sm" style="--tone:#F97316">PRSW</div>
+                <div class="nm">Perth Scorchers Women</div>
+                <div class="sc">199/2 (20)</div>
+              </div>
+              <div class="inn-row">
+                <div class="monogram sm" style="--tone:#E0409B">BRHW</div>
+                <div class="nm">Brisbane Heat Women</div>
+                <div class="sc">199/6 (20)</div>
+              </div>
+            </div>
+
+            <div class="data-card" style="padding-bottom:12px">
+              <div class="dc-head"><div class="dc-title">Innings comparison</div><div class="dc-note">runs · 20 ov each</div></div>
+              <div style="display:flex;flex-direction:column;gap:8px;padding-bottom:2px">
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:8.6px;color:var(--text-3);margin-bottom:4px"><span>PRSW</span><span class="mono">199 · 9.95 rpo</span></div>
+                  <div style="height:6px;border-radius:4px;background:rgba(148,163,184,.12)"><i style="display:block;height:100%;width:100%;border-radius:4px;background:linear-gradient(90deg,#F97316,#FDBA74)"></i></div>
+                </div>
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:8.6px;color:var(--text-3);margin-bottom:4px"><span>BRHW</span><span class="mono">199 · 9.95 rpo</span></div>
+                  <div style="height:6px;border-radius:4px;background:rgba(148,163,184,.12)"><i style="display:block;height:100%;width:100%;border-radius:4px;background:linear-gradient(90deg,#E0409B,#F472B6)"></i></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tabbar">
+            <div class="tab on">Summary</div>
+            <div class="tab">Scorecard</div>
+            <div class="tab">Commentary</div>
+          </div>
+          <div class="home-ind"></div>
+        </div></div>
+        <div class="frame-cap">
+          <div class="num">P5 · MATCH · COMPLETE</div>
+          <h3>The result is the headline, the award is the reward</h3>
+          <p>Winner gets the green mark and full contrast; the loser dims. Award card appears only when <span class="mono">playerOfMatch</span> is non-empty, after the single re-read ~60 s past completion.</p>
+          <div class="fields"><code>result.text</code><code>result.winnerTeamId</code><code>toss.decisionText</code><code>playerOfMatch[]</code></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ================= COMPONENTS ================= -->
+  <section>
+    <div class="eyebrow">04 — Conditional components</div>
+    <h2>Blocks that exist only in some states.</h2>
+    <p class="lede">v2 exposes these; v1 cannot drive them. Values marked <em>sample</em> were not in the captured payload.</p>
+
+    <div class="comp-grid">
+      <div class="comp">
+        <div class="lbl"><span>Target banner</span><em>live.target ≠ null</em></div>
+        <div class="target">
+          <div>
+            <div class="big">132 <span style="font-size:10px;color:var(--text-3);font-weight:500">needed</span></div>
+            <div class="sub">from 66 balls · 5 wickets in hand</div>
+          </div>
+          <div class="rrr">RRR<br><span style="font-size:11px;color:var(--text)">12.00</span></div>
+        </div>
+        <div class="desc">On the watch it replaces the over strip (no room for both). Phone shows both. <b>Sample values.</b></div>
+      </div>
+
+      <div class="comp">
+        <div class="lbl"><span>Win probability</span><em>match.winProbability</em></div>
+        <div class="wp-wrap">
+          <div class="wp-bar"><i class="a" style="width:62%"></i><i class="b" style="width:38%"></i></div>
+          <div class="wp-lab"><span>GG 62%</span><span>ADKR 38%</span></div>
+        </div>
+        <div class="desc">One flat bar, two labels, under the hero. Phone only — the watch has no width for it without losing the score. <b>Sample values.</b></div>
+      </div>
+
+      <div class="comp">
+        <div class="lbl"><span>Test context</span><em>live.test ≠ null</em></div>
+        <div class="test-strip">
+          <div class="d">DAY 4</div><div class="l">Lead</div><div class="v">+186</div>
+        </div>
+        <div class="desc">Replaces the target banner for Tests; shows day and lead/trail on both apps. <b>Sample values.</b></div>
+      </div>
+
+      <div class="comp">
+        <div class="lbl"><span>States: loading / offline / empty</span><em>per screen, inline</em></div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div class="skeleton" style="width:46%"></div>
+            <div class="skeleton" style="width:82%;height:14px"></div>
+            <div class="skeleton" style="width:66%"></div>
+          </div>
+          <div class="errbox">
+            <div class="t"><b>Couldn't reach the score feed</b>Retrying in 30 s · cached board shown</div>
+            <div class="retry">Retry</div>
+          </div>
+        </div>
+        <div class="desc">Skeletons mirror the real card geometry. On the watch, a failed read keeps the last score and shows a one-line error — never a dialog.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= QUESTIONS ================= -->
+  <section>
+    <div class="eyebrow">05 — For review</div>
+    <h2>Four decisions before code.</h2>
+    <p class="lede">These change the implementation order and the amount of work; everything else follows the decisions already recorded in <span class="mono">06-android-integration.md</span>.</p>
+
+    <div class="q-list">
+      <div class="q">
+        <div class="n">Q1</div>
+        <h4>Watch navigation for summary ↔ scorecard</h4>
+        <p>Two-page horizontal pager (mocked, dots at the bottom) vs tapping a small tab strip vs one long vertical scroll.</p>
+        <div class="opt rec">Swipe pager — one gesture, no chrome</div>
+        <div class="opt">Tap tabs at the top</div>
+        <div class="opt">Single vertical scroll, scorecard below the summary</div>
+      </div>
+      <div class="q">
+        <div class="n">Q2</div>
+        <h4>Watch scorecard density</h4>
+        <p>Two-line rows carry dismissal and SR (mocked). A single-line six-column table fits more batters but is hard to read at 41 mm.</p>
+        <div class="opt rec">Two-line rows (mocked)</div>
+        <div class="opt">Single-line, R/B/SR only — drop dismissal and boundary counts</div>
+        <div class="opt">One batter per screen with full figures, swipe through the order</div>
+      </div>
+      <div class="q">
+        <div class="n">Q3</div>
+        <h4>Build order</h4>
+        <p>The watch is now the product. <span class="mono">:core</span> is shared either way; the question is which UI is built and reviewed first.</p>
+        <div class="opt rec">Watch first, phone after</div>
+        <div class="opt">Phone first (previous plan), watch second</div>
+      </div>
+      <div class="q">
+        <div class="n">Q4</div>
+        <h4>Light theme?</h4>
+        <p>Both apps are dark-only today. Two palettes double the token and contrast work on the watch especially.</p>
+        <div class="opt rec">Dark-only for v2</div>
+        <div class="opt">Add light later for the phone only</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <b>Data note.</b> Screens use real values captured from the production Worker on 3 Dec 2026, 15:14 UTC:
+  GG 66/2 (9.2) vs ADKR, PRSW 199/2 vs BRHW 199/6 with Beth Mooney 100*(55), plus the upcoming and result rows.
+  Blocks labelled <em>sample</em> (target, win probability, Test strip) were not available in that snapshot.
+  <br><b>Not final.</b> Static mockup only — no Compose code exists for this design yet.
+  <br><b>Watch sizing.</b> Frames are 372 px inside a 45 mm-style round bezel; the Compose layout should be verified at 41 mm (368×448 logical) and in both display sizes.
+</footer>
+
+</body>
+</html>
