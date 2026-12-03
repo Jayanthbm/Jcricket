@@ -1,318 +1,286 @@
 package com.jayanth.jcricket.ui.views
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jayanth.jcricket.ui.theme.BgDark
-import com.jayanth.jcricket.ui.theme.BorderDark
-import com.jayanth.jcricket.ui.theme.CardBgDark
-import com.jayanth.jcricket.ui.theme.FormatOdiColor
-import com.jayanth.jcricket.ui.theme.FormatT20Color
-import com.jayanth.jcricket.ui.theme.FormatTestColor
-import com.jayanth.jcricket.ui.theme.LiveColor
-import com.jayanth.jcricket.ui.theme.ResultColor
-import com.jayanth.jcricket.ui.theme.TextPrimaryDark
-import com.jayanth.jcricket.ui.theme.TextSecondaryDark
-import com.jayanth.jcricket.ui.theme.UpcomingColor
-import com.jayanth.jcricket.ui.viewmodel.MatchViewModel
-import com.jayanth.jcricket.ui.views.components.BatterStatsTable
-import com.jayanth.jcricket.ui.views.components.BowlerStatsTable
-import com.jayanth.jcricket.ui.views.components.FinishedScoreCard
-import com.jayanth.jcricket.ui.views.components.MatchInfoCard
-import com.jayanth.jcricket.ui.views.components.RecentBallsList
-import com.jayanth.jcricket.ui.views.components.ScoreSummaryCard
-import com.jayanth.jcricket.ui.views.components.UdrsDetailsCard
-import com.jayanth.jcricket.ui.views.components.formatStartDate
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import com.jayanth.jcricket.data.model.v2.MatchV2
+import com.jayanth.jcricket.ui.theme.NightCanvas
+import com.jayanth.jcricket.ui.theme.NightHairline
+import com.jayanth.jcricket.ui.theme.NightSignal
+import com.jayanth.jcricket.ui.theme.NightSurface
+import com.jayanth.jcricket.ui.theme.NightTextPrimary
+import com.jayanth.jcricket.ui.theme.NightTextSecondary
+import com.jayanth.jcricket.ui.theme.NightTextTertiary
+import com.jayanth.jcricket.ui.theme.OverlineLabel
+import com.jayanth.jcricket.ui.theme.ScoreNumeralSmall
+import com.jayanth.jcricket.ui.viewmodel.MatchTab
+import com.jayanth.jcricket.ui.viewmodel.MatchV2ViewModel
+import com.jayanth.jcricket.ui.views.components.InlineError
+import com.jayanth.jcricket.ui.views.components.SkeletonCard
+import com.jayanth.jcricket.ui.views.components.StatePill
+import com.jayanth.jcricket.ui.views.match.CommentaryTab
+import com.jayanth.jcricket.ui.views.match.LiveTab
+import com.jayanth.jcricket.ui.views.match.MatchHero
+import com.jayanth.jcricket.ui.views.match.ScorecardTab
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Match screen: hub on open, then `/live` every 10 s while the match is running. Polling is owned
+ * by [MatchV2ViewModel] and stops when this screen leaves the foreground.
+ */
 @Composable
 fun MatchDetailsScreen(
-    viewModel: MatchViewModel,
+    viewModel: MatchV2ViewModel,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     BackHandler(onBack = onBack)
 
-    val data by viewModel.matchDetails.collectAsState()
-    val isLoading by viewModel.detailsLoading.collectAsState()
-    val isRefreshing by viewModel.detailsRefreshing.collectAsState()
+    val state by viewModel.uiState.collectAsState()
+    val lifecycleOwner = LocalView.current.findViewTreeLifecycleOwner()
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.setVisible(true)
+                Lifecycle.Event.ON_STOP -> viewModel.setVisible(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner?.lifecycle?.addObserver(observer)
+        viewModel.setVisible(true)
+        onDispose {
+            lifecycleOwner?.lifecycle?.removeObserver(observer)
+            viewModel.setVisible(false)
+        }
+    }
+
+    val liveListState = rememberLazyListState()
+    val scorecardListState = rememberLazyListState()
+    val commentaryListState = rememberLazyListState()
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(BgDark)
+            .background(NightCanvas),
     ) {
-        // App Header Row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(CardBgDark)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(BorderDark)
-            ) {
-                Text(
-                    text = "←",
-                    color = TextPrimaryDark,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+        DetailHeader(match = state.match, onBack = onBack)
 
-            Spacer(modifier = Modifier.weight(1f))
+        val match = state.match
+        when {
+            state.terminalError != null -> TerminalState(
+                message = state.terminalError.orEmpty(),
+                onBack = onBack,
+            )
 
-            // State Badge in Header
-            data?.let { details ->
-                val stateText = details.state
-                val badgeColor = when (stateText.lowercase()) {
-                    "preview" -> UpcomingColor
-                    "in progress", "innings break" -> LiveColor
-                    "complete", "finished" -> ResultColor
-                    else -> TextSecondaryDark
-                }
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(badgeColor.copy(alpha = 0.15f))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = stateText.uppercase(),
-                        color = badgeColor,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
-        }
-
-        // Progress bar during active background refresh
-        if (isRefreshing) {
-            LinearProgressIndicator(
+            match == null && state.loading -> Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(3.dp),
-                color = UpcomingColor,
-                trackColor = Color.Transparent
-            )
-        }
+                    .padding(top = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SkeletonCard(height = 180.dp)
+                SkeletonCard(height = 60.dp)
+                SkeletonCard(height = 60.dp)
+            }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .weight(1f)
-        ) {
-            if (isLoading) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    CircularProgressIndicator(
-                        color = UpcomingColor,
-                        modifier = Modifier.size(48.dp),
-                        strokeWidth = 4.dp
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "Fetching match details...",
-                        color = TextSecondaryDark,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium
+            match == null -> Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                InlineError(
+                    message = state.error ?: "Could not load this match",
+                    onRetry = viewModel::refresh,
+                )
+            }
+
+            else -> {
+                MatchHero(match = match, modifier = Modifier.padding(top = 4.dp))
+
+                TabBar(selected = state.tab, onSelect = viewModel::selectTab)
+
+                state.error?.let { message ->
+                    InlineError(
+                        message = message,
+                        onRetry = viewModel::refresh,
+                        modifier = Modifier.padding(vertical = 4.dp),
                     )
                 }
-            } else if (data == null) {
-                androidx.compose.material3.AlertDialog(
-                    onDismissRequest = { /* Keep dialog visible */ },
-                    title = {
-                        Text(
-                            text = "Connection Error",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = TextPrimaryDark
+
+                Box(modifier = Modifier.weight(1f)) {
+                    when (state.tab) {
+                        MatchTab.Live -> LiveTab(
+                            match = match,
+                            listState = liveListState,
                         )
-                    },
-                    text = {
-                        Text(
-                            text = "Failed to load match details. Please check your network and try again.",
-                            fontSize = 14.sp,
-                            color = TextSecondaryDark
+
+                        MatchTab.Scorecard -> ScorecardTab(
+                            innings = state.scorecard.innings,
+                            loading = state.scorecard.loading,
+                            error = state.scorecard.error,
+                            onRetry = viewModel::retryScorecard,
+                            listState = scorecardListState,
                         )
-                    },
-                    confirmButton = {
-                        Button(
-                            onClick = { viewModel.refreshMatchDetails() },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = UpcomingColor,
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text("Retry")
-                        }
-                    },
-                    dismissButton = {
-                        Button(
-                            onClick = onBack,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = BorderDark,
-                                contentColor = TextPrimaryDark
-                            ),
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text("Back")
-                        }
-                    },
-                    containerColor = CardBgDark,
-                    shape = RoundedCornerShape(16.dp)
-                )
-            } else {
-                val details = data!!
-                val isPreview = details.state.lowercase() == "preview"
-                val isFinished = details.state.lowercase() == "complete" || details.state.lowercase() == "finished"
-                val isInProgress = !isPreview && !isFinished
 
-                PullToRefreshBox(
-                    isRefreshing = isRefreshing,
-                    onRefresh = { viewModel.refreshMatchDetails() },
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        // 1. Preview Layout: Match Info Card at Top
-                        if (isPreview) {
-                            MatchInfoCard(matchInfo = details.matchInfo)
-                            
-                            // Placeholder preview description card
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, BorderDark),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = CardBgDark,
-                                    contentColor = TextPrimaryDark
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(18.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    Text(
-                                        text = "Match Preview",
-                                        fontSize = 16.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = TextPrimaryDark
-                                    )
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    
-                                    val matchStartsText = if (details.matchInfo.startDate > 0) {
-                                        "Match starts at ${formatStartDate(details.matchInfo.startDate)}"
-                                    } else {
-                                        details.status.ifEmpty { "This match hasn't started yet. Check back when the toss is announced!" }
-                                    }
-                                    
-                                    Text(
-                                        text = matchStartsText,
-                                        fontSize = 14.sp,
-                                        color = TextSecondaryDark,
-                                        textAlign = TextAlign.Center
-                                    )
-                                }
-                            }
-                        }
-
-                        // 2. In Progress / Completed Layout: Score Summary at Top
-                        if (!isPreview) {
-                            val scoreDetails = details.matchScoreDetails
-                            val live = details.live
-                            if (scoreDetails != null && live == null) {
-                                FinishedScoreCard(scoreDetails = scoreDetails)
-                            } else if (live != null) {
-                                ScoreSummaryCard(live = live, status = details.status)
-                            }
-                        }
-
-                        // 3. Live Stats (Only during active game states)
-                        val liveBlock = details.live
-                        if (isInProgress && liveBlock != null) {
-                            RecentBallsList(recentBalls = liveBlock.recentBalls)
-
-                            BatterStatsTable(
-                                striker = liveBlock.striker,
-                                nonStriker = liveBlock.nonStriker
-                            )
-
-                            BowlerStatsTable(
-                                bowlerStriker = liveBlock.bowlerStriker,
-                                bowlerNonStriker = liveBlock.bowlerNonStriker
-                            )
-
-                            liveBlock.matchUdrs?.let { udrs ->
-                                UdrsDetailsCard(
-                                    matchUdrs = udrs,
-                                    team1Name = details.matchInfo.team1.shortName,
-                                    team2Name = details.matchInfo.team2.shortName
-                                )
-                            }
-                        }
-
-                        // 5. Match Info Card (Rendered at bottom for live & completed matches)
-                        if (!isPreview) {
-                            MatchInfoCard(matchInfo = details.matchInfo)
-                        }
+                        MatchTab.Commentary -> CommentaryTab(
+                            commentary = state.commentary.commentary,
+                            loading = state.commentary.loading,
+                            error = state.commentary.error,
+                            onRetry = viewModel::retryCommentary,
+                            listState = commentaryListState,
+                        )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun DetailHeader(match: MatchV2?, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        BackButton(onBack = onBack)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = match?.series?.name ?: "Match",
+                color = NightTextPrimary,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = listOfNotNull(match?.matchDesc, match?.venue?.city)
+                    .filter { it.isNotBlank() }
+                    .joinToString("  ·  "),
+                style = OverlineLabel,
+                color = NightTextTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        match?.let { StatePill(state = it.state, label = it.stateLabel) }
+    }
+}
+
+@Composable
+private fun BackButton(onBack: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(NightSurface)
+            .border(1.dp, NightHairline, CircleShape)
+            .clickable(onClick = onBack),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "←",
+            color = NightTextPrimary,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+private fun TabBar(
+    selected: MatchTab,
+    onSelect: (MatchTab) -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        MatchTab.entries.forEach { tab ->
+            val isSelected = tab == selected
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 44.dp)
+                    .clickable { onSelect(tab) },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(
+                    text = tab.label,
+                    style = ScoreNumeralSmall,
+                    color = if (isSelected) NightSignal else NightTextSecondary,
+                    maxLines = 1,
+                )
+                Box(
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .fillMaxWidth(0.45f)
+                        .size(width = 24.dp, height = 2.dp)
+                        .background(
+                            if (isSelected) NightSignal else NightCanvas,
+                            androidx.compose.foundation.shape.RoundedCornerShape(1.dp),
+                        )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TerminalState(message: String, onBack: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = message,
+            color = NightTextSecondary,
+            fontSize = 15.sp,
+        )
+        Text(
+            text = "Back to matches",
+            style = ScoreNumeralSmall,
+            color = NightSignal,
+            modifier = Modifier
+                .padding(top = 16.dp)
+                .clickable(onClick = onBack),
+        )
     }
 }

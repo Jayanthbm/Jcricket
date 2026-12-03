@@ -91,16 +91,15 @@ fun LiveHeroCard(
                 add(Fact("CRR", String.format(Locale.US, "%.2f", it)))
             }
             live?.partnership?.display?.let { add(Fact("Partnership", it)) }
-            live?.lastWicket?.let { wicket ->
-                val value = listOfNotNull(wicket.batter, wicket.score).joinToString("  ")
-                if (value.isNotBlank()) add(Fact("Last wkt", value))
-            }
+            live?.lastWicket?.score?.let { add(Fact("Last wkt", it)) }
         }
         if (facts.isNotEmpty()) {
             FactRail(facts = facts.take(3))
         }
 
-        match.status?.takeIf { it.isNotBlank() }?.let { status ->
+        match.status
+            ?.takeIf { it.isNotBlank() && !it.equals(match.stateLabel, ignoreCase = true) }
+            ?.let { status ->
             Text(
                 text = status,
                 style = ScoreNumeral.copy(fontSize = 12.sp),
@@ -189,11 +188,14 @@ fun MatchRow(
                         maxLines = 1,
                         modifier = Modifier.weight(1f),
                     )
-                    ScoreText(
-                        text = teamDisplay(team),
-                        style = ScoreNumeral,
-                        color = NightTextPrimary,
-                    )
+                    // A scheduled match has no innings; an em dash beside every team is noise.
+                    if (team.innings.isNotEmpty() || team.score != null) {
+                        ScoreText(
+                            text = teamDisplay(team),
+                            style = ScoreNumeral,
+                            color = NightTextPrimary,
+                        )
+                    }
                 }
             }
         }

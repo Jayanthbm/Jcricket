@@ -1,0 +1,247 @@
+package com.jayanth.jcricket.ui.views.match
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.jayanth.jcricket.data.model.v2.MatchV2
+import com.jayanth.jcricket.data.model.v2.Target
+import com.jayanth.jcricket.data.model.v2.TeamCard
+import com.jayanth.jcricket.data.model.v2.TestContext
+import com.jayanth.jcricket.data.model.v2.WinProbability
+import com.jayanth.jcricket.ui.theme.BodyMuted
+import com.jayanth.jcricket.ui.theme.CardTitle
+import com.jayanth.jcricket.ui.theme.NightCanvas
+import com.jayanth.jcricket.ui.theme.NightFormatT20
+import com.jayanth.jcricket.ui.theme.NightHairline
+import com.jayanth.jcricket.ui.theme.NightSignal
+import com.jayanth.jcricket.ui.theme.NightSurface
+import com.jayanth.jcricket.ui.theme.NightSurfaceRaised
+import com.jayanth.jcricket.ui.theme.NightTextPrimary
+import com.jayanth.jcricket.ui.theme.NightTextSecondary
+import com.jayanth.jcricket.ui.theme.NightTextTertiary
+import com.jayanth.jcricket.ui.theme.OverlineLabel
+import com.jayanth.jcricket.ui.theme.ScoreCard
+import com.jayanth.jcricket.ui.theme.ScoreNumeral
+import com.jayanth.jcricket.ui.views.components.FormatPill
+import com.jayanth.jcricket.ui.views.components.ScoreText
+import com.jayanth.jcricket.ui.views.components.StatePill
+import com.jayanth.jcricket.ui.views.components.TeamMark
+import java.util.Locale
+
+/**
+ * Score is the hero. Every string here comes from the API (`display`, `status`, `result.text`);
+ * target and win probability render their own numeric fields without inventing a narrative.
+ */
+@Composable
+fun MatchHero(
+    match: MatchV2,
+    modifier: Modifier = Modifier,
+) {
+    val live = match.live
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .background(
+                brush = Brush.verticalGradient(listOf(NightSurfaceRaised, NightSurface)),
+                shape = RoundedCornerShape(18.dp),
+            )
+            .border(1.dp, NightHairline, RoundedCornerShape(18.dp))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StatePill(state = match.state, label = match.stateLabel)
+            FormatPill(format = match.format, label = match.formatLabel)
+            Text(
+                text = listOfNotNull(match.series?.name, match.matchDesc).joinToString("  ·  "),
+                style = OverlineLabel,
+                color = NightTextTertiary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            match.teams.forEach { team ->
+                TeamLine(team = team, emphasise = match.isLive && team.isBatting)
+            }
+        }
+
+        match.status?.takeIf { it.isNotBlank() }?.let { status ->
+            Text(
+                text = status,
+                style = BodyMuted,
+                color = NightTextSecondary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        live?.target?.let { TargetBanner(it) }
+        match.winProbability?.let { WinProbabilityBar(it) }
+        live?.test?.let { TestStrip(it) }
+    }
+}
+
+@Composable
+private fun TeamLine(team: TeamCard, emphasise: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        TeamMark(icon = team.icon, shortName = team.shortName, size = 30.dp)
+        Text(
+            text = team.shortName ?: team.name.orEmpty(),
+            style = CardTitle,
+            color = if (emphasise) NightSignal else NightTextPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        ScoreText(
+            text = team.innings.takeIf { it.size > 1 }?.let { team.score } ?: teamDisplay(team),
+            style = ScoreCard,
+            color = if (emphasise) NightSignal else NightTextPrimary,
+        )
+    }
+}
+
+@Composable
+private fun TargetBanner(target: Target) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(NightSignal.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("TARGET", style = OverlineLabel, color = NightTextTertiary)
+            target.runs?.let {
+                Text("$it", style = ScoreCard.copy(fontSize = 18.sp), color = NightSignal)
+            }
+        }
+        val need = buildString {
+            target.runsNeeded?.let { append("Need $it") }
+            target.ballsRemaining?.let {
+                if (isNotEmpty()) append(" from ") else append("From ")
+                append("$it balls")
+            }
+        }
+        if (need.isNotBlank()) {
+            Text(
+                text = need,
+                style = ScoreNumeral,
+                color = NightTextPrimary,
+                maxLines = 2,
+            )
+        }
+        target.requiredRunRate?.let {
+            Column(horizontalAlignment = Alignment.End) {
+                Text("RRR", style = OverlineLabel, color = NightTextTertiary)
+                Text(
+                    text = String.format(Locale.US, "%.2f", it),
+                    style = ScoreNumeral,
+                    color = NightTextSecondary,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WinProbabilityBar(probability: WinProbability) {
+    val team1 = probability.team1 ?: return
+    val team2 = probability.team2 ?: return
+    val first = (team1.percent ?: 0).coerceIn(0, 100)
+    val second = (team2.percent ?: 0).coerceIn(0, 100)
+    if (first == 0 && second == 0) return
+
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = "${team1.shortName.orEmpty()} ${first}%",
+                style = OverlineLabel,
+                color = NightTextSecondary,
+            )
+            Text(
+                text = "${second}% ${team2.shortName.orEmpty()}",
+                style = OverlineLabel,
+                color = NightTextSecondary,
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp),
+        ) {
+            Box(
+                Modifier
+                    .weight(first.coerceAtLeast(1).toFloat())
+                    .height(5.dp)
+                    .background(NightSignal, RoundedCornerShape(3.dp))
+            )
+            Box(
+                Modifier
+                    .weight(second.coerceAtLeast(1).toFloat())
+                    .height(5.dp)
+                    .background(NightSurfaceRaised, RoundedCornerShape(3.dp))
+            )
+        }
+    }
+}
+
+@Composable
+private fun TestStrip(test: TestContext) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(NightCanvas, RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        test.day?.let { Fact("DAY", "$it") }
+        test.inningsNumber?.let { Fact("INN", "$it") }
+        test.leadRuns?.let { Fact("LEAD", "$it") }
+        test.trailRuns?.let { Fact("TRAIL", "$it") }
+        test.target?.let { Fact("TARGET", "$it") }
+    }
+}
+
+@Composable
+private fun Fact(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = OverlineLabel, color = NightFormatT20)
+        Text(value, style = ScoreNumeral, color = NightTextPrimary)
+    }
+}
+
+private fun teamDisplay(team: TeamCard): String? =
+    team.innings.lastOrNull()?.display ?: team.score

@@ -14,7 +14,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jayanth.jcricket.ui.theme.JcricketTheme
 import com.jayanth.jcricket.ui.theme.NightCanvas
 import com.jayanth.jcricket.ui.viewmodel.HomeViewModel
-import com.jayanth.jcricket.ui.viewmodel.MatchViewModel
+import com.jayanth.jcricket.ui.viewmodel.MatchV2ViewModel
 import com.jayanth.jcricket.ui.views.HomeScreen
 import com.jayanth.jcricket.ui.views.MatchDetailsScreen
 
@@ -29,20 +29,20 @@ class MainActivity : ComponentActivity() {
                     containerColor = NightCanvas,
                 ) { innerPadding ->
                     val homeViewModel: HomeViewModel = viewModel()
-                    val matchViewModel: MatchViewModel = viewModel()
-                    val selectedMatchId by matchViewModel.selectedMatchId.collectAsState()
+                    val matchViewModel: MatchV2ViewModel = viewModel()
+                    val openMatchId by matchViewModel.openMatchId.collectAsState()
 
-                    val matchId = selectedMatchId
+                    val matchId = openMatchId
                     if (matchId == null) {
                         HomeScreen(
                             viewModel = homeViewModel,
-                            onMatchClick = { matchViewModel.openMatch(it) },
+                            onMatchClick = { matchViewModel.open(it) },
                             modifier = Modifier.padding(innerPadding),
                         )
                     } else {
                         MatchDetailsScreen(
                             viewModel = matchViewModel,
-                            onBack = { matchViewModel.closeMatchDetails() },
+                            onBack = { matchViewModel.close() },
                             modifier = Modifier.padding(innerPadding),
                         )
                     }
