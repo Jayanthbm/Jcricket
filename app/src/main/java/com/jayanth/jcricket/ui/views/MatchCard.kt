@@ -74,7 +74,7 @@ fun LiveHeroCard(
                 text = match.series?.name.orEmpty(),
                 style = OverlineLabel,
                 color = NightTextTertiary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
@@ -90,7 +90,8 @@ fun LiveHeroCard(
             live?.score?.runRate?.let {
                 add(Fact("CRR", String.format(Locale.US, "%.2f", it)))
             }
-            live?.partnership?.display?.let { add(Fact("Partnership", it)) }
+            // Three-up rail at 320dp cannot fit the full word without breaking it mid-word.
+            live?.partnership?.display?.let { add(Fact("P'ship", it)) }
             live?.lastWicket?.score?.let { add(Fact("Last wkt", it)) }
         }
         if (facts.isNotEmpty()) {
@@ -166,7 +167,7 @@ fun MatchRow(
                 text = match.matchDesc.orEmpty(),
                 style = OverlineLabel,
                 color = NightTextTertiary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )

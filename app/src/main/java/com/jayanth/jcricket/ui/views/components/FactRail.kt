@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
 import com.jayanth.jcricket.ui.theme.JcricketTheme
 import com.jayanth.jcricket.ui.theme.NightHairline
@@ -53,16 +54,18 @@ fun FactRail(
             ) {
                 Text(
                     text = fact.label.uppercase(),
-                    style = OverlineLabel,
+                    // A third of a 320dp rail cannot hold "PARTNERSHIP" at 10sp, and wrapping it
+                    // breaks the word in half; shrink the label instead.
+                    style = OverlineLabel.copy(fontSize = 9.sp, letterSpacing = 0.4.sp),
                     color = NightTextTertiary,
-                    // "PARTNERSHIP" wraps inside a third of the rail instead of becoming "PARTNE…".
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 ScoreText(
                     text = fact.value,
-                    style = ScoreNumeral,
+                    style = ScoreNumeral.copy(fontSize = 13.sp),
                     color = NightTextPrimary,
+                    maxLines = 2,
                 )
             }
         }

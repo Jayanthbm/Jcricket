@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -129,33 +131,43 @@ fun MatchDetailsScreen(
             }
 
             else -> {
-                MatchHero(
-                    match = match,
-                    modifier = Modifier.padding(top = 4.dp),
-                    squadLines = state.commentary.commentary?.entries
-                        ?.filter { it.type == "INFO" && !it.text.isNullOrBlank() && it.text != "Squads:" }
-                        ?.mapNotNull { it.text }
-                        .orEmpty(),
-                )
-
-                val tabs = availableTabs(match)
-                if (tabs.size > 1) {
-                    TabBar(tabs = tabs, selected = state.tab, onSelect = viewModel::selectTab)
-                }
-
-                // Upcoming matches have no tab content: their info is inside the hero card.
-
-                state.error?.let { message ->
-                    InlineError(
-                        message = message,
-                        onRetry = viewModel::refresh,
-                        modifier = Modifier.padding(vertical = 4.dp),
+                val hero: @Composable () -> Unit = {
+                    MatchHero(
+                        match = match,
+                        modifier = Modifier.padding(top = 4.dp),
+                        squadLines = state.commentary.commentary?.entries
+                            ?.filter { it.type == "INFO" && !it.text.isNullOrBlank() && it.text != "Squads:" }
+                            ?.mapNotNull { it.text }
+                            .orEmpty(),
                     )
                 }
 
-                if (match.isUpcoming) return@Column
+                if (match.isUpcoming) {
+                    // No tabs before the first ball, and squads make the card tall: scroll instead.
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                    ) {
+                        hero()
+                    }
+                } else {
+                    hero()
 
-                Box(modifier = Modifier.weight(1f)) {
+                    val tabs = availableTabs(match)
+                    if (tabs.size > 1) {
+                        TabBar(tabs = tabs, selected = state.tab, onSelect = viewModel::selectTab)
+                    }
+
+                    state.error?.let { message ->
+                        InlineError(
+                            message = message,
+                            onRetry = viewModel::refresh,
+                            modifier = Modifier.padding(vertical = 4.dp),
+                        )
+                    }
+
+                    Box(modifier = Modifier.weight(1f)) {
                     when (state.tab) {
                         MatchTab.Live -> LiveTab(
                             match = match,
@@ -179,6 +191,7 @@ fun MatchDetailsScreen(
                         )
                     }
                 }
+                }
             }
         }
     }
@@ -200,7 +213,7 @@ private fun DetailHeader(match: MatchV2?, onBack: () -> Unit) {
                 color = NightTextPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -209,7 +222,7 @@ private fun DetailHeader(match: MatchV2?, onBack: () -> Unit) {
                     .joinToString("  ·  "),
                 style = OverlineLabel,
                 color = NightTextTertiary,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }

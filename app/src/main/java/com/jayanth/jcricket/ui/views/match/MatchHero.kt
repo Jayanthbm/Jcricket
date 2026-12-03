@@ -183,41 +183,63 @@ private fun TeamLine(team: TeamCard, emphasise: Boolean) {
 
 @Composable
 private fun TargetBanner(target: Target) {
-    Row(
+    // Two rows: numbers on top, the sentence below. A single row collapses at 320dp / 1.3x font.
+    val need = listOfNotNull(
+        target.runsNeeded?.let { stringResource(R.string.live_need, it) },
+        target.ballsRemaining?.let { stringResource(R.string.live_from_balls, it) },
+    ).joinToString(" ")
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(NightSignal.copy(alpha = 0.08f), RoundedCornerShape(10.dp))
             .padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.live_target), style = OverlineLabel, color = NightTextTertiary)
-            target.runs?.let {
-                Text("$it", style = ScoreCard.copy(fontSize = 18.sp), color = NightSignal)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.live_target),
+                    style = OverlineLabel,
+                    color = NightTextTertiary,
+                    maxLines = 1,
+                )
+                target.runs?.let {
+                    Text(
+                        text = "$it",
+                        style = ScoreCard.copy(fontSize = 18.sp),
+                        color = NightSignal,
+                        maxLines = 1,
+                    )
+                }
+            }
+            target.requiredRunRate?.let {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = stringResource(R.string.live_rrr),
+                        style = OverlineLabel,
+                        color = NightTextTertiary,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = String.format(Locale.US, "%.2f", it),
+                        style = ScoreNumeral.copy(fontSize = 14.sp),
+                        color = NightTextSecondary,
+                        maxLines = 1,
+                    )
+                }
             }
         }
-        val need = listOfNotNull(
-            target.runsNeeded?.let { stringResource(R.string.live_need, it) },
-            target.ballsRemaining?.let { stringResource(R.string.live_from_balls, it) },
-        ).joinToString(" ")
         if (need.isNotBlank()) {
             Text(
                 text = need,
-                style = ScoreNumeral,
+                style = BodyMuted.copy(fontSize = 13.sp),
                 color = NightTextPrimary,
                 maxLines = 2,
             )
-        }
-        target.requiredRunRate?.let {
-            Column(horizontalAlignment = Alignment.End) {
-                Text(stringResource(R.string.live_rrr), style = OverlineLabel, color = NightTextTertiary)
-                Text(
-                    text = String.format(Locale.US, "%.2f", it),
-                    style = ScoreNumeral,
-                    color = NightTextSecondary,
-                )
-            }
         }
     }
 }
