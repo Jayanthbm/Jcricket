@@ -25,4 +25,7 @@ dependencies {
     api(libs.retrofit.kotlinx.serialization)
     api(libs.okhttp.core)
     api(libs.kotlinx.serialization.json)
+
+    // v2 parsing tests run against captured payloads (design/v2-implementation.md, G11).
+    testImplementation(libs.junit)
 }

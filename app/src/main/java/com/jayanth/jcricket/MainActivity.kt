@@ -12,7 +12,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.jayanth.jcricket.ui.theme.JcricketTheme
-import com.jayanth.jcricket.ui.viewmodel.MatchViewModel
+import com.jayanth.jcricket.ui.theme.NightCanvas
+import com.jayanth.jcricket.ui.viewmodel.HomeViewModel
+import com.jayanth.jcricket.ui.viewmodel.MatchV2ViewModel
 import com.jayanth.jcricket.ui.views.HomeScreen
 import com.jayanth.jcricket.ui.views.MatchDetailsScreen
 
@@ -22,21 +24,26 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             JcricketTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    val matchViewModel: MatchViewModel = viewModel()
-                    val selectedMatch by matchViewModel.selectedMatch.collectAsState()
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    containerColor = NightCanvas,
+                ) { innerPadding ->
+                    val homeViewModel: HomeViewModel = viewModel()
+                    val matchViewModel: MatchV2ViewModel = viewModel()
+                    val openMatchId by matchViewModel.openMatchId.collectAsState()
 
-                    if (selectedMatch == null) {
+                    val matchId = openMatchId
+                    if (matchId == null) {
                         HomeScreen(
-                            viewModel = matchViewModel,
-                            onMatchClick = { match -> matchViewModel.openMatch(match) },
-                            modifier = Modifier.padding(innerPadding)
+                            viewModel = homeViewModel,
+                            onMatchClick = { matchViewModel.open(it) },
+                            modifier = Modifier.padding(innerPadding),
                         )
                     } else {
                         MatchDetailsScreen(
                             viewModel = matchViewModel,
-                            onBack = { matchViewModel.closeMatchDetails() },
-                            modifier = Modifier.padding(innerPadding)
+                            onBack = { matchViewModel.close() },
+                            modifier = Modifier.padding(innerPadding),
                         )
                     }
                 }
