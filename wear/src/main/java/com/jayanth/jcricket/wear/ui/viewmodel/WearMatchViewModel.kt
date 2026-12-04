@@ -36,6 +36,10 @@ class WearMatchViewModel : ViewModel() {
     private val _scorecard = MutableStateFlow<ScorecardData?>(null)
     val scorecard: StateFlow<ScorecardData?> = _scorecard.asStateFlow()
 
+    /** Squad lines for an upcoming match, taken from the commentary INFO entries (same as phone). */
+    private val _squads = MutableStateFlow<List<String>>(emptyList())
+    val squads: StateFlow<List<String>> = _squads.asStateFlow()
+
     private val _detailsLoading = MutableStateFlow(false)
     val detailsLoading: StateFlow<Boolean> = _detailsLoading.asStateFlow()
 
@@ -76,11 +80,25 @@ class WearMatchViewModel : ViewModel() {
         _selectedMatch.value = match
         _matchDetails.value = null
         _scorecard.value = null
+        _squads.value = emptyList()
         if (match == null) return
+        if (match.isUpcoming) loadSquads(match.id)
         detailsJob = viewModelScope.launch {
             _detailsLoading.value = true
             try { _matchDetails.value = repository.getMatch(match.id) } catch (e: Exception) { e.printStackTrace() }
             finally { _detailsLoading.value = false }
+        }
+    }
+
+    private fun loadSquads(matchId: Int) {
+        viewModelScope.launch {
+            try {
+                val lines = repository.getCommentary(matchId)?.entries
+                    ?.filter { it.type == "INFO" && !it.text.isNullOrBlank() && it.text != "Squads:" }
+                    ?.mapNotNull { it.text }
+                    .orEmpty()
+                _squads.value = lines
+            } catch (e: Exception) { e.printStackTrace() }
         }
     }
 
